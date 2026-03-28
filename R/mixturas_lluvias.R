@@ -1,5 +1,4 @@
-### ---Library POMA (Precipitation Occurrence and Magnitude Adjustment) ### ----
-### ---Library hydrofit (A set of statistical tools to fit probabilistic models 
+### ---Library hydrofit (A set of statistical tools to fit probabilistic models
 ### to daily precipitation series) ### ----
 #'
 #'
@@ -69,44 +68,44 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-  
+
   # Remove missing values
   if (na.rm) {
     x <- x[!is.na(x)]
   }
-  
+
   # Mixture: Separation of occurrence (Bernoulli) and magnitude (Gamma)
   magnitude <- x[x > thr]
   n <- length(x)
   n.magnitude <- length(magnitude)
-  
+
   # Probability of rainfall occurrence (p) is estimated as the proportion
   # of non-zero (or above threshold) entries
   p_rain <- n.magnitude / n
-  
+
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
   t.grid <- seq(0.01, 0.5, length.out = 10)
-  
+
   # Extract moments for initialization
   mu <- mean(magnitude)
   sig2 <- var(magnitude)
   magnitudescal <- magnitude / mu
-  
+
   # Computation of ECF for multiple t values at once
   phi_emp <- ecf(magnitudescal, t.grid)
-  
+
   # Initial parameters for Gamma by Momentum Method
   # E[X] = alpha * beta, Var[X] = alpha * beta^2
   alpha_0 <- mu^2 / sig2
   beta_0 <- sig2 / mu
-  
+
   # Initial parameters for Gamma by Momentum Method (on scaled data)
   # For scaled data, mu is 1, so: alpha = 1/var, beta = var
   var.scaled <- var(magnitudescal)
   alpha_0 <- 1 / var.scaled
   beta_0 <- var.scaled
-  
+
   # Nelder-Mead optimization in the frequency domain using the squared distance
   # between the empirical and theoretical characteristic functions
   fit <- stats::optim(
@@ -116,12 +115,12 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
     fn = objectiveFun.simple,
     hessian = TRUE
   )
-  
+
   # alpha (shape) is scale-invariant
   # beta (scale) must be multiplied back by the original mean
   final.shape <- fit$par[1]
   final.scale <- fit$par[2] * mu
-  
+
   # Compute the standard error of the parameters
   se <- standardError(
     fit,
@@ -131,7 +130,7 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
     dat = magnitudescal
   )
   se <- c(se[1], se[2] * mu)
-  
+
   # Return the results
   list(
     rain_prob = p_rain,
@@ -193,30 +192,30 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-  
+
   # Remove missing values
   if (na.rm) {
     x <- x[!is.na(x)]
   }
-  
+
   # First Mixture: Separation of occurrence (Bernoulli) and magnitude (double Gamma)
   magnitude <- x[x > thr]
   n  <- length(x)
   n.magnitude <- length(magnitude)
-  
+
   # Extract moments for initialization
   mu  <- mean(magnitude)
-  sig2 <- var(magnitude) 
+  sig2 <- var(magnitude)
   magnitude.scal <- magnitude / mu
-  
+
   # Probability of rainfall occurrence (p) is estimated as the proportion
   # of non-zero (or above threshold) entries
   p_rain <- n.magnitude / n
-  
+
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
   t.grid <- seq(0.01, 0.5, length.out = 10)
-  
+
   # Computation of ECF for multiple t values at once
   phi_emp <- ecf(magnitude.scal, t.grid)
 
@@ -227,7 +226,7 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
   sig2.scal <- var(magnitude.scal)
   alpha_0 <- 1 / sig2.scal
   beta_0  <- sig2.scal
-  
+
   # Optimization
   fit <- stats::optim(
     par = c(
@@ -245,17 +244,17 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     method = "Nelder-Mead",
     hessian = TRUE
   )
-  
+
   # Compute the standard error of the parameters
   se <- standardError(
-    model = fit, 
-    target.fun = objectiveFun.complex, 
-    t.grid = t.grid, 
+    model = fit,
+    target.fun = objectiveFun.complex,
+    t.grid = t.grid,
     phi_emp = phi_emp
   )
-  
+
   pars <- fit$par
-  # transform back the scale parameter into the original 
+  # transform back the scale parameter into the original
   # scale
   params <- c(
     w      = pars[1],
@@ -264,7 +263,7 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     alpha2 = pars[4],
     beta2  = pars[5] * mu
   )
-  
+
   # Re-escale the standard error
   if (!is.null(se)) {
     se.final <- c(
@@ -272,12 +271,12 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
       se_alpha1 = se[2],
       se_beta1  = se[3] * mu,
       se_alpha2 = se[4],
-      se_beta2  = se[5] * mu  
+      se_beta2  = se[5] * mu
     )
   } else {
     se.final <- rep(NA, 5)
   }
-  
+
   # Return the results
   list(
     rain_prob = p_rain,
@@ -329,18 +328,18 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
   # Binary states (0: Dry, 1: Rain)
   states <- as.numeric(x > thr)
   n <- length(states)
-  
+
   # Lagged vectors to compare "today" vs "tomorrow"
   today <- states[1:(n - 1)]
   tomorrow <- states[2:n]
-  
+
   # If na.rm = TRUE, transitions with missing values are ignored
   if (na.rm) {
     no.nas <- !is.na(today) & !is.na(tomorrow)
     today <- today[no.nas]
     tomorrow <- tomorrow[no.nas]
   }
-  
+
   # Count transitions
   # n00: dry -> dry   | n01: dry -> rain
   # n10: rain -> dry  | n11: rain -> rain
@@ -348,30 +347,30 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
   n01 <- sum(today == 0 & tomorrow == 1)
   n10 <- sum(today == 1 & tomorrow == 0)
   n11 <- sum(today == 1 & tomorrow == 1)
-  
+
   # Calculate transition probabilities
   p01 <- n01 / (n00 + n01) # Prob. of starting to rain
   p11 <- n11 / (n10 + n11) # Prob. of continuing to rain
-  
+
   # Theoretical mean spell lengths using a geometric distribution
   # E[Dry Spell] = 1 / p01
   # E[Wet Spell] = 1 / (1 - p11)
   prob_stop_raining <- 1 - p11
   avg_dry <- 1 / p01
   avg_wet <- 1 / prob_stop_raining
-  
+
   averages <- c(avg_dry, avg_wet)
   names(averages) <- c("avg_dry", "avg_wet")
-  
+
   # Spell variances
   var_dry <- (1 - p01) / p01^2
   var_wet <- (1 - prob_stop_raining) / prob_stop_raining^2
   variances <- c(var_dry, var_wet)
   names(variances) <- c("var_dry", "var_wet")
-  
-  
+
+
   # Transition matrix
-  t_matrix <- round(matrix(
+  tmatrix <- round(matrix(
     c(1 - p01, p01, 1 - p11, p11),
     nrow = 2,
     byrow = TRUE,
@@ -379,13 +378,122 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
   ), 3)
   # Return the results
   list(
-    transitions = as.data.frame(t_matrix),
+    transitions = as.data.frame(tmatrix),
     averages = averages,
     variances = variances
   )
 }
 
 
+#' Bivariate Rainfall Spell Analysis
+#'
+#' @description
+#' Performs a joint spatial analysis of rainfall occurrence for two
+#' meteorological stations. It estimates a 4x4 Markov Chain transition matrix
+#' and calculates the Coincidence Probability Index (CPI) to quantify
+#' spatial dependence between the series.
+#'
+#' For a fair comparison, both series must cover same time period.
+#'
+#' @param xdata A data frame or matrix with exactly two columns, where each
+#'   column represents a daily precipitation time series for a specific station.
+#' @param thr A numeric value representing the rainfall threshold (mm).
+#'   Observations greater than \code{thr} are categorized as "Wet" (W),
+#'   otherwise "Dry" (D). Default is 0.1.
+#'
+#' @details
+#' The function categorizes each day into one of four possible joint spatial states:
+#' \itemize{
+#'   \item \code{DD}: Dry in both stations.
+#'   \item \code{WD}: Wet in the first station, Dry in the second.
+#'   \item \code{DW}: Dry in the first station, Wet in the second.
+#'   \item \code{WW}: Wet in both stations.
+#' }
+#'
+#' \bold{Handling Missing Values (NA):}
+#' The analysis uses pairwise deletion. A day is excluded if either station has
+#' a missing value (\code{NA}). Transition probabilities are only calculated
+#' for consecutive days that both have valid data, ensuring the first-order
+#' Markov property is preserved without "jumping" over temporal gaps.
+#'
+#' \bold{Coincidence Probability Index (CPI):}
+#' The CPI measures spatial coupling. It is the ratio of the observed
+#' probability of joint rain (\code{WW}) to the expected probability if the
+#' stations were independent (\eqn{P(A) \times P(B)}).
+#' \itemize{
+#'   \item \code{CPI > 1}: Positive spatial correlation (clustering).
+#'   \item \code{CPI = 1}: Spatial independence.
+#'   \item \code{CPI < 1}: Negative spatial correlation.
+#' }
+#'
+#' @return A list containing:
+#' \itemize{
+#'   \item \code{t_matrix}: A 4x4 \code{data.frame} of transition probabilities
+#'     (\eqn{P(State_{t+1} | State_t)}).
+#'   \item \code{cpi}: The Coincidence Probability Index.
+#'   \item \code{freq}: The relative frequency (pattern distribution) of
+#'     the four joint states.
+#'   \item \code{n}: The total number of valid (non-NA) days used in the analysis.
+#' }
+#'
+#' @examples
+#' \dontrun{
+#' # Assuming 'serie' contains your rainfall data
+#' pair_data <- serie[, c("Station1", "Station2")]
+#' results <- jointSpells(pair_data, thr = 0.1)
+#' print(results$cpi)
+#' }
+#'
+#' @export
+jointSpells <- function(xdata, thr = 0.1) {
+
+  if (ncol(xdata) != 2) {
+    stop("This function requires exactly 2 columns (stations).")
+  }
+
+  # Binary conversion (DRY:FALSE - WET:TRUE)
+  x <- as.matrix(xdata > thr)
+
+  # Create Descriptive Joint States
+  # 00 -> "Dry-Dry", 10 -> "Wet-Dry", etc.
+  j.states <- apply(x, 1, function(i) {
+    if (any(is.na(i))) return(NA)
+    paste0(ifelse(i[1] == 1, "W", "D"), ifelse(i[2] == 1, "W", "D"))
+  })
+
+  # Remove positions with missing values
+  idx <- !is.na(j.states)
+  j.states <- j.states[idx]
+  n <- length(j.states)
+
+  # Transition Matrix
+  # We enforce all 4 levels to ensure a 4x4 matrix even if one state is missing
+  levs <- c("DD", "WD", "DW", "WW")
+  today <- factor(j.states[1:(n - 1)], levels = levs)
+  tomorrow <- factor(j.states[2:n], levels = levs)
+
+  # Proportion of days of each state
+  tmatrix <- prop.table(table(today, tomorrow), 1)
+  tmatrix[is.nan(tmatrix)] <- 0
+
+  # Compute the Coincidence Probability Index (CPI) of rainy days between both series
+  p.individual <- colMeans(x, na.rm = TRUE)
+  pexp <- prod(p.individual)
+  pobs <- sum(j.states == "WW") / n
+
+  # CPI > 1: Spatial clustering (if it rains in A, it's likely raining in B)
+  cpi <- if(pexp > 0) pobs / pexp else NA
+
+  # Pattern Distribution
+  pdist <- table(factor(j.states, levels = levs)) / n
+
+  return(list(
+    t_matrix = round(as.data.frame.matrix(tmatrix), 3),
+    cpi = round(cpi, 3),
+    freq = round(pdist, 3),
+    n = n
+  ))
+}
 
 
 #' Simulate Daily Rainfall Series
@@ -408,7 +516,7 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
   # Initialize the states vector
   states <- numeric(n)
   states[1] <- init
-  
+
   # Simulation of the ocurrence using a Markov Chain
   for (i in 2:n) {
     U <- runif(1)
@@ -426,15 +534,15 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
         0
     }
   }
-  
+
   # Simulation of the magnitude (only for days with states == 1)
   res <- numeric(n)
   n_wet_days <- sum(states)
-  
+
   if (n_wet_days > 0) {
     res[states == 1] <- rgamma(n_wet_days, shape = alpha, scale = beta)
   }
-  
+
   return(res)
 }
 
@@ -482,11 +590,11 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 ecf <- function(data, t) {
   # t * x matrix
   args <- outer(t, data)
-  
+
   # Mean of cosins + i * mean of sins
   phi_re <- rowMeans(cos(args))
   phi_im <- rowMeans(sin(args))
-  
+
   # Return the complex ECF values
   return(phi_re + 1i * phi_im)
 }
@@ -494,9 +602,9 @@ ecf <- function(data, t) {
 #' Log-MSE Objective Function for Gamma Fitting via ECF
 #'
 #' @description
-#' Calculates the log-transformed Mean Squared Error (MSE) between the empirical 
-#' characteristic function (ECF) and the theoretical Gamma characteristic function. 
-#' This transformation is specifically designed to enhance the numerical stability 
+#' Calculates the log-transformed Mean Squared Error (MSE) between the empirical
+#' characteristic function (ECF) and the theoretical Gamma characteristic function.
+#' This transformation is specifically designed to enhance the numerical stability
 #' of the Hessian matrix during optimization.
 #'
 #' @param params A numeric vector of length 2: \code{c(alpha, beta)}, representing
@@ -507,23 +615,23 @@ ecf <- function(data, t) {
 #' @details
 #' The function evaluates the theoretical Gamma characteristic function:
 #' \eqn{\phi_X(t) = (1 - it\beta)^{-\alpha}}.
-#' 
-#' To improve optimization convergence and provide reliable standard errors, the objective 
+#'
+#' To improve optimization convergence and provide reliable standard errors, the objective
 #' value is computed as:
 #' \deqn{\mathcal{L}(\alpha, \beta) = \ln \left( \frac{1}{K} \sum_{k=1}^K | \hat{\varphi}(t_k) - \phi(t_k) |^2 + \epsilon \right)}
-#' where \eqn{\epsilon = 10^{-10}} prevents logarithmic singularities. This log-transformation 
-#' "stretches" the surface of the loss function near the minimum, addressing the 
+#' where \eqn{\epsilon = 10^{-10}} prevents logarithmic singularities. This log-transformation
+#' "stretches" the surface of the loss function near the minimum, addressing the
 #' "flatness" issue common in ECF methods.
 #'
-#' A heavy penalty (1e10) is returned if parameters are non-positive to enforce 
+#' A heavy penalty (1e10) is returned if parameters are non-positive to enforce
 #' the natural constraints of the Gamma distribution.
 #'
-#' @return A single numeric value representing the log of the mean squared distance 
+#' @return A single numeric value representing the log of the mean squared distance
 #'   in the complex plane.
 #'
 #' @note
-#' For optimal results, this function should be used with scaled data (mean = 1) 
-#' to ensure the \code{t.grid} covers the most informative region of the 
+#' For optimal results, this function should be used with scaled data (mean = 1)
+#' to ensure the \code{t.grid} covers the most informative region of the
 #' characteristic function.
 #'
 #' @seealso \code{\link{simpleFit}}, \code{\link{ecf}}
@@ -532,28 +640,28 @@ objectiveFun.simple <- function(params, t.grid, phi_emp) {
   # Extract parameters
   alpha <- params[1]
   beta <- params[2]
-  
+
   # Enforce positivity
   if (alpha <= 0 || beta <= 0) return(1e10)
-  
+
   # Theoretical CF
   phi_teo <- (1 - 1i * t.grid * beta)^(-alpha)
-  
+
   # Mean Squared Error (MSE)
   mse <- mean(Mod(phi_emp - phi_teo)^2)
-  
+
   # Log-transformation to stabilize the Hessian (curvature)
   # Adding a tiny constant to avoid log(0)
   return(log(mse + 1e-10))
 }
 
 
-#' Objective Function for a Double Gamma Mixture Model 
+#' Objective Function for a Double Gamma Mixture Model
 #'
 #' @description
-#' Calculates the log-transformed squared distance between the Empirical 
+#' Calculates the log-transformed squared distance between the Empirical
 #' Characteristic Function (ECF) and the theoretical mixture of two Gamma distributions.
-#' This transformation stabilizes the Hessian matrix for reliable Standard Error 
+#' This transformation stabilizes the Hessian matrix for reliable Standard Error
 #' estimation.
 #'
 #' @param params A numeric vector of length 5: c(w, alpha1, beta1, alpha2, beta2).
@@ -561,7 +669,7 @@ objectiveFun.simple <- function(params, t.grid, phi_emp) {
 #' @param phi_emp A complex vector containing the empirical characteristic function values.
 #'
 #' @details
-#' The function enforces strict boundary constraints for the mixture weight (0 < w < 1) 
+#' The function enforces strict boundary constraints for the mixture weight (0 < w < 1)
 #' and the Gamma shape/scale parameters (alpha, beta > 0).
 #'
 #' @return A single numeric value representing the log of the Mean Squared Error (MSE).
@@ -574,27 +682,27 @@ objectiveFun.complex <- function(params, t.grid, phi_emp) {
   beta1  <- params[3]
   alpha2 <- params[4]
   beta2  <- params[5]
-  
+
   # Constraints: weight must be (0,1) and parameters must be strictly positive
   if (w <= 0 || w >= 1 ||
       alpha1 <= 0 || beta1 <= 0 ||
       alpha2 <= 0 || beta2 <= 0) {
     return(1e10)
   }
-  
+
   # Theoretical CF: Weighted mixture of two Gamma distributions
   phi_teo <- w * (1 - 1i * t.grid * beta1)^(-alpha1) +
     (1 - w) * (1 - 1i * t.grid * beta2)^(-alpha2)
-  
+
   # Mean Squared Error (MSE) calculation in the complex plane.
-  # Using mean() instead of sum() ensures the objective value is independent 
+  # Using mean() instead of sum() ensures the objective value is independent
   # of the number of points in t.grid.
   mse <- mean(Mod(phi_emp - phi_teo)^2)
-  
+
   # The log transformation "stretches" the objective surface near the minimum.
   # This prevents a "flat" surface, providing a non-zero curvature (Hessian),
   # which is essential for calculating realistic Standard Errors.
-  # A tiny constant (1e-10) is added to ensure numerical stability if MSE is near 
+  # A tiny constant (1e-10) is added to ensure numerical stability if MSE is near
   # zero.
   return(log(mse + 1e-10))
 }
@@ -622,7 +730,7 @@ fit_mcmc <- function(datos) {
       log = TRUE
     ))
   }
-  
+
   # Simulamos el tiempo que tardaría un muestreador MCMC real
   # (Aprox 1000 iteraciones)
   res <- optim(c(1, 1), log_post, control = list(fnscale = -1))
@@ -633,14 +741,14 @@ fit_mcmc <- function(datos) {
 #' Compare Simple vs. Complex Gamma Mixture Models
 #'
 #' @description
-#' Fits both a single Gamma (simpleFit) and a Double Gamma mixture (complexFit) 
-#' to the same dataset and compares them using the Pseudo-AIC based on the ECF 
+#' Fits both a single Gamma (simpleFit) and a Double Gamma mixture (complexFit)
+#' to the same dataset and compares them using the Pseudo-AIC based on the ECF
 #' objective function value.
 #'
 #' @param x A numeric vector of rainfall observations.
 #' @param ... Additional arguments passed to the fitting functions (e.g., thr).
 #'
-#' @return A data frame summarizing the Log-MSE, number of parameters, 
+#' @return A data frame summarizing the Log-MSE, number of parameters,
 #'   and the Pseudo-AIC for both models.
 #'
 #' @export
@@ -648,18 +756,18 @@ checkModels <- function(x, ...) {
   # Fit both models
   fit_s <- simpleFit(x, ...)
   fit_c <- complexFit(x, ...)
-  
+
   # Define number of parameters (k)
   # Simple: alpha, beta (k=2) | Complex: w, a1, b1, a2, b2 (k=5)
   ks <- 2
   kc <- 5
-  
+
   # Calculate Pseudo-AIC
   # AIC = 2k + n * log(MSE)
   n <- length(x[x > 0.1])
   aics <- 2 * ks + n * fit_s$fitted_error
   aicc <- 2 * kc + n * fit_c$fitted_error
-  
+
   # Creates a dataframe to store the results
   results <- data.frame(
     Model = c("Simple Gamma", "Double Gamma Mixture"),
@@ -712,16 +820,16 @@ biModalGamma <- function(x, par) {
 #' Cumulative Distribution Function of a Gamma Distribution
 #'
 #' @description
-#' A wrapper around \code{\link[stats]{pgamma}} that accepts parameters 
-#' as a named numeric vector. This is used internally for consistency 
+#' A wrapper around \code{\link[stats]{pgamma}} that accepts parameters
+#' as a named numeric vector. This is used internally for consistency
 #' across the fitting and plotting functions.
 #'
-#' @param x A numeric vector of values (e.g., rainfall magnitudes) 
+#' @param x A numeric vector of values (e.g., rainfall magnitudes)
 #'   at which to evaluate the CDF.
 #' @param par A named numeric vector containing \code{"shape"} and \code{"scale"}.
 #'
 #' @return A numeric vector representing the cumulative probabilities.
-#' 
+#'
 #' @seealso \code{\link[stats]{pgamma}}
 gammaCDF <- function(x, par) {
   pgamma(x, shape = par["shape"], scale = par["scale"])
@@ -730,8 +838,8 @@ gammaCDF <- function(x, par) {
 #' Cumulative Distribution Function of a Bi-modal Gamma Mixture
 #'
 #' @description
-#' Calculates the cumulative probability of a mixture of two Gamma distributions 
-#' at specified points. This is particularly useful for assessing the fit 
+#' Calculates the cumulative probability of a mixture of two Gamma distributions
+#' at specified points. This is particularly useful for assessing the fit
 #' of models that capture both the "body" and the "tail" of rainfall distributions.
 #'
 #' @param x A numeric vector of values at which to evaluate the CDF.
@@ -742,7 +850,7 @@ gammaCDF <- function(x, par) {
 #'     \item \code{"alpha2"}, \code{"beta2"}: Shape and scale of the second component.
 #'   }
 #'
-#' @return A numeric vector representing the weighted sum of the two 
+#' @return A numeric vector representing the weighted sum of the two
 #'   Gamma cumulative probabilities: \eqn{w \cdot F_1(x) + (1-w) \cdot F_2(x)}.
 biModalCDF <- function(x, par) {
   w <- par["w"]
@@ -777,10 +885,10 @@ l2_distance <- function(x, dens_fun, q = 0.995) {
   xmax <- quantile(x, q)
   emp <- density(x, from = 0, to = xmax)
   model <- dens_fun(emp$x)
-  
+
   # protección numérica
   model[!is.finite(model)] <- 0
-  
+
   dx <- diff(emp$x)[1]
   sum((emp$y - model)^2) * dx
 }
@@ -809,9 +917,9 @@ l2_distance <- function(x, dens_fun, q = 0.995) {
 #' matrix is singular or cannot be inverted.
 #'
 standardError <- function(model, target.fun, ...) {
-  
+
   # args <- list(...)
-  
+
   # Obtain the Hessian matrix with stats::optim()
   se <- tryCatch({
     if (is.null(model$hessian))
@@ -837,7 +945,7 @@ standardError <- function(model, target.fun, ...) {
       return(NULL)
     })
   })
-  
+
   return(se)
 }
 
@@ -899,13 +1007,13 @@ plotGammaFit <- function(x,
   if (!is.logical(legend)) {
     stop("legend argument must be logical.")
   }
-  
+
   # Remove missing values
   x <- x[!is.na(x)]
-  
+
   # Filter magnitudes above the threshold
   magnitude <- x[x > thr & !is.na(x)]
-  
+
   # Margin adjustments
   old.par <- par(no.readonly = TRUE)
   on.exit(par(old.par))
@@ -915,17 +1023,17 @@ plotGammaFit <- function(x,
     las = 1,
     cex.lab = 1.1
   )
-  
+
   # Capture additional arguments for plot if provided
   args <- list(...)
   plot_args <- args
-  
+
   # To avoid problems with multiple xlab
   plot_args$xlab <- NULL
-  
+
   # Plot basis
   h.calc <- hist(magnitude, breaks = 40, plot = FALSE)
-  
+
   # Pass the modified arguments to the plot function
   do.call(plot, c(
     list(
@@ -938,12 +1046,12 @@ plotGammaFit <- function(x,
     ),
     plot_args
   ))
-  
+
   # If xlab is provided, we add it manually with mgp
   if (!is.null(args$xlab)) {
     title(xlab = args$xlab, mgp = c(2.2, 0.6, 0))
   }
-  
+
   # Grid for the background
   grid(
     nx = NULL,
@@ -951,7 +1059,7 @@ plotGammaFit <- function(x,
     col = "lightgray",
     lty = "dotted"
   )
-  
+
   # Histogram for the observed data
   hist(
     magnitude,
@@ -961,24 +1069,24 @@ plotGammaFit <- function(x,
     border = "black",
     add = TRUE
   )
-  
+
   # Axis and box
   axis(1)
   axis(2)
   box()
-  
+
   # Theoretical gamma curve with estimated parameters
   x.grid <- seq(0, max(magnitude, na.rm = TRUE), length.out = 1000)
   y.theoric <- gammaDensity(x.grid, params)
   lines(x.grid, y.theoric, col = "red", lwd = 2.5)
-  
+
   if (legend) {
     # Expression for legend
     par_expressions <- as.expression(substitute(
       paste("Fitted model (", alpha, "=", a, ", ", beta, "=", b, ")"),
       list(a = round(params["shape"], 2), b = round(params["scale"], 2))
     ))
-    
+
     # Legend specifications
     legend(
       "topright",
@@ -995,7 +1103,7 @@ plotGammaFit <- function(x,
     )
   }
   return(invisible(NULL))
-  
+
 }
 
 
@@ -1055,13 +1163,13 @@ plotComplexGammaFit <- function(x,
   if (!is.logical(legend)) {
     stop("legend argument must be logical.")
   }
-  
+
   # Remove missing values
   x <- x[!is.na(x)]
-  
+
   # Filter magnitudes above the threshold
   magnitude <- x[x > thr & !is.na(x)]
-  
+
   # Margin adjustments
   # old.par <- par(no.readonly = TRUE)
   # on.exit(par(old.par))
@@ -1071,17 +1179,17 @@ plotComplexGammaFit <- function(x,
     las = 1,
     cex.lab = 1.1
   )
-  
+
   # Capture additional arguments for plot if provided
   args <- list(...)
   plot_args <- args
-  
+
   # To avoid problems with multiple xlab
   plot_args$xlab <- NULL
-  
+
   # Plot basis
   h.calc <- hist(magnitude, breaks = 40, plot = FALSE)
-  
+
   # Pass the modified arguments to the plot function
   do.call(plot, c(
     list(
@@ -1094,12 +1202,12 @@ plotComplexGammaFit <- function(x,
     ),
     plot_args
   ))
-  
+
   # If xlab is provided, we add it manually with mgp
   if (!is.null(args$xlab)) {
     title(xlab = args$xlab, mgp = c(2.2, 0.6, 0))
   }
-  
+
   # Grid for the background
   grid(
     nx = NULL,
@@ -1107,7 +1215,7 @@ plotComplexGammaFit <- function(x,
     col = "lightgrey",
     lty = "dotted"
   )
-  
+
   # Histogram for the observed data
   hist(
     magnitude,
@@ -1117,17 +1225,17 @@ plotComplexGammaFit <- function(x,
     border = "black",
     add = TRUE
   )
-  
+
   # Axis and box
   axis(1)
   axis(2)
   box()
-  
+
   # Theoretical gamma curve with estimated parameters
   x.grid <- seq(0, max(magnitude, na.rm = TRUE), length.out = 1000)
   y.theoric <- biModalGamma(x.grid, params)
   lines(x.grid, y.theoric, col = "red", lwd = 2.5)
-  
+
   if (legend) {
     # Expression for legend
     leg_labels <- c(
@@ -1144,7 +1252,7 @@ plotComplexGammaFit <- function(x,
         list(a = round(params["alpha2"], 2), b = round(params["beta2"], 2))
       ))
     )
-    
+
     # Legend specifications
     legend(
       "topright",
@@ -1160,7 +1268,7 @@ plotComplexGammaFit <- function(x,
       seg.len = 1.5
     )
   }
-  
+
   return(invisible(NULL))
 }
 
@@ -1168,36 +1276,36 @@ plotComplexGammaFit <- function(x,
 #' Diagnostic Plots for Rainfall Magnitude Models
 #'
 #' @description
-#' Generates a side-by-side two-panel diagnostic visualization to assess the 
-#' goodness-of-fit of the estimated Gamma or Double Gamma models. 
-#' 
-#' The first panel shows the Empirical Cumulative Distribution Function (ECDF) 
-#' against the theoretical model. The second panel displays a 
-#' Probability-Probability (P-P) plot to detect systematic biases or 
+#' Generates a side-by-side two-panel diagnostic visualization to assess the
+#' goodness-of-fit of the estimated Gamma or Double Gamma models.
+#'
+#' The first panel shows the Empirical Cumulative Distribution Function (ECDF)
+#' against the theoretical model. The second panel displays a
+#' Probability-Probability (P-P) plot to detect systematic biases or
 #' deviations in the distribution's tail.
 #'
 #' @param x A numeric vector of daily precipitation observations.
-#' @param res A list containing the optimization results (from \code{simpleFit} 
+#' @param res A list containing the optimization results (from \code{simpleFit}
 #'   or \code{complexFit}), specifically requiring the \code{magnitude_params} element.
-#' @param thr Numeric. The rainfall threshold used to define a "wet day". 
+#' @param thr Numeric. The rainfall threshold used to define a "wet day".
 #'   Default is 0.1 mm.
 #'
 #' @details
-#' The function automatically detects whether the input results (\code{res}) 
-#' correspond to a simple Gamma model (2 parameters) or a bimodal Gamma 
-#' mixture (5 parameters) and invokes the corresponding CDF calculation 
+#' The function automatically detects whether the input results (\code{res})
+#' correspond to a simple Gamma model (2 parameters) or a bimodal Gamma
+#' mixture (5 parameters) and invokes the corresponding CDF calculation
 #' (\code{gammaCDF} or \code{biModalCDF}).
-#' 
-#' In the CDF plot, the empirical data is plotted as a step function (\code{type = "s"}), 
-#' which is the mathematically correct representation for discrete observations. 
-#' The P-P plot compares theoretical vs. empirical probabilities; a perfect fit 
+#'
+#' In the CDF plot, the empirical data is plotted as a step function (\code{type = "s"}),
+#' which is the mathematically correct representation for discrete observations.
+#' The P-P plot compares theoretical vs. empirical probabilities; a perfect fit
 #' should align with the 1:1 dashed red line.
 #'
-#' @return No return value. This function is called for its side effect 
+#' @return No return value. This function is called for its side effect
 #'   of creating a plot.
 #'
-#' @note 
-#' For better visual clarity, the legend is slightly inset from the bottom-right 
+#' @note
+#' For better visual clarity, the legend is slightly inset from the bottom-right
 #' corner, and the grid is rendered behind the main data lines.
 #'
 #' @seealso \code{\link{gammaCDF}}, \code{\link{biModalCDF}}, \code{\link{simpleFit}}
@@ -1208,50 +1316,50 @@ plotComplexGammaFit <- function(x,
 #' fit_results <- simpleFit(rain_data)
 #' plotDiagnostic(rain_data, fit_results)
 #' }
-#' 
+#'
 #' @export
 plotDiagnostic <- function(x, res, thr = 0.1) {
   # 1. Prepare data (Wet days only)
   mag <- sort(x[x > thr])
   n <- length(mag)
   prob_emp <- (1:n) / (n + 1)
-  
+
   # 2. Extract parameters and calculate theoretical CDF
   params <- res$magnitude_params
-  
+
   # Modular Logic: Choose the right CDF function based on parameter length
   if (length(params) == 2) {
     theo_cdf <- gammaCDF(mag, params)
   } else {
     theo_cdf <- biModalCDF(mag, params)
   }
-  
+
   # 3. Setup Plotting Area
   par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), mgp = c(2.5, 0.7, 0), las = 1)
-  
+
   # --- PANEL 1: CDF Comparison ---
   plot(mag, prob_emp, type = "s", lwd = 2.5, col = "darkorange",
        xlab = "Precipitation (mm)", ylab = "Cumulative Probability",
        main = "CDF Comparison", frame.plot = FALSE)
-  
+
   # Add grid BEFORE the lines so it stays in the background
   grid(nx = NA, ny = NULL, col = "lightgray", lty = "dotted")
-  
+
   lines(mag, theo_cdf, col = "darkblue", lwd = 2.5)
-  
-  legend("bottomright", legend = c("Empirical", "Model (Theoretical)"), 
-         col = c("darkorange", "darkblue"), lty = 1, lwd = c(2.5, 2.5), 
+
+  legend("bottomright", legend = c("Empirical", "Model (Theoretical)"),
+         col = c("darkorange", "darkblue"), lty = 1, lwd = c(2.5, 2.5),
          cex = 0.8, inset = c(0.05, 0.05))
-  
+
   # --- PANEL 2: P-P Plot (Probability-Probability) ---
   # Helps to see if the model deviates at certain probability ranges
   plot(theo_cdf, prob_emp, pch = 21, bg = rgb(0.1, 0.1, 0.8, 0.3), col = "black",
        xlab = "Theoretical Probabilities", ylab = "Empirical Probabilities",
        main = "P-P Plot", xlim = c(0, 1), ylim = c(0, 1), frame.plot = FALSE)
-  
+
   grid(col = "lightgray", lty = "dotted")
   abline(0, 1, col = "firebrick", lty = 2, lwd = 1.5)
-  
+
   # Add a small text indicating perfect fit line
   text(0.2, 0.8, "Perfect Fit (1:1)", col = "firebrick", srt = 45, cex = 0.7)
 }
@@ -1288,11 +1396,11 @@ plotSpells <- function(spells) {
   # To avoid permanent modifications in par()
   old.par <- par(no.readonly = TRUE)
   on.exit(par(old.par))
-  
+
   # Compute SD and limits
   sdesv <- sqrt(spells$variances)
   upper_limit <- max(spells$averages + sdesv, na.rm = TRUE)
-  
+
   # Set up layout
   par(
     mfrow = c(1, 2),
@@ -1301,9 +1409,9 @@ plotSpells <- function(spells) {
     las = 1,
     cex.main = 0.95
   )
-  
+
   names(spells[["averages"]]) <- c("dry", "wet")
-  
+
   # Barplot -----
   # Creates the barplot structure
   bp <- barplot(
@@ -1314,7 +1422,7 @@ plotSpells <- function(spells) {
     ylab = "Days",
     ylim = c(0, upper_limit * 1.1)
   )
-  
+
   # Grid
   grid(
     nx = NA,
@@ -1322,7 +1430,7 @@ plotSpells <- function(spells) {
     col = "lightgray",
     lty = "dotted"
   )
-  
+
   # Plot the bars
   barplot(
     spells$averages,
@@ -1331,10 +1439,10 @@ plotSpells <- function(spells) {
     add = TRUE,
     axes = FALSE
   )
-  
+
   # Box outside the plot
   box()
-  
+
   # Error bars and labels
   arrows(
     bp,
@@ -1351,20 +1459,20 @@ plotSpells <- function(spells) {
        round(spells$averages, 1),
        cex = 1,
        font = 2)
-  
+
   # Lines plot------
   # Create a vector of days to be evaluated
   max.days <- round(max(spells$averages) * 3)
   days <- 1:max.days
-  
+
   # Probability of success (geometric dist.)
   p_d <- 1 / spells$averages["dry"]
   p_w <- 1 / spells$averages["wet"]
-  
+
   # Compute theoretical distributions
   dist_dry <- dgeom(days - 1, p_d)
   dist_wet <- dgeom(days - 1, p_w)
-  
+
   # Create the plot
   plot(
     days,
@@ -1401,7 +1509,7 @@ plotSpells <- function(spells) {
     inset = c(0.05, 0.08),
     cex = 0.8
   )
-  
+
 }
 
 
@@ -1444,23 +1552,23 @@ plotTransitionMatrix <- function(tmatrix) {
   p01 <- m[1, 2]
   p10 <- m[2, 1]
   p11 <- m[2, 2]
-  
+
   # Setup Layout for two panels
   old.par <- par(no.readonly = TRUE)
   on.exit(par(old.par))
-  
+
   # Global parameters for the dual plot
   par(mfrow = c(1, 2),
       las = 1,
       cex.main = 0.95)
-  
+
   # Heatmap --------
   # Setup color palette
   col_palette <- colorRampPalette(c("#f7fbff", "#084594"))(100)
-  
+
   # Specific margins for heatmap to fit the legend
   par(mar = c(5, 4, 4, 5))
-  
+
   image(
     1:2,
     1:2,
@@ -1472,7 +1580,7 @@ plotTransitionMatrix <- function(tmatrix) {
     ylab = "From State",
     main = "Transition Heatmap"
   )
-  
+
   abline(
     h = c(0.5, 1.5, 2.5),
     v = c(0.5, 1.5, 2.5),
@@ -1492,7 +1600,7 @@ plotTransitionMatrix <- function(tmatrix) {
     tick = FALSE,
     line = -0.5
   )
-  
+
   # Text labels for heatmap
   for (i in 1:2) {
     for (j in 1:2) {
@@ -1508,11 +1616,11 @@ plotTransitionMatrix <- function(tmatrix) {
     }
   }
   box(lwd = 1.2)
-  
+
   # Node Diagram ----------
   # Specific margins for the diagram (less space needed for axes)
   par(mar = c(1, 1, 4, 1))
-  
+
   plot(
     1,
     type = "n",
@@ -1523,14 +1631,14 @@ plotTransitionMatrix <- function(tmatrix) {
     ylab = "",
     main = "State Transition Diagram"
   )
-  
+
   # Coordinates and Radius
   xdry <- 2.5
   y_dry <- 5
   xwet <- 7.5
   y_wet <- 5
   rad <- 1.2
-  
+
   # Transitions: Dry -> Wet (Blue) and Wet -> Dry (Orange)
   arrows(
     xdry + 0.8,
@@ -1548,7 +1656,7 @@ plotTransitionMatrix <- function(tmatrix) {
     font = 2,
     cex = 0.8
   )
-  
+
   arrows(
     xwet - 0.8,
     y_wet - 0.5,
@@ -1565,7 +1673,7 @@ plotTransitionMatrix <- function(tmatrix) {
     font = 2,
     cex = 0.8
   )
-  
+
   # Self-loops (Persistence)
   symbols(
     xdry - 1.2,
@@ -1580,7 +1688,7 @@ plotTransitionMatrix <- function(tmatrix) {
        y_dry,
        labels = sprintf("p00=\n%.3f", p00),
        cex = 0.7)
-  
+
   symbols(
     xwet + 1.2,
     y_wet,
@@ -1594,7 +1702,7 @@ plotTransitionMatrix <- function(tmatrix) {
        y_wet,
        labels = sprintf("p11=\n%.3f", p11),
        cex = 0.7)
-  
+
   # Nodes (Drawn last for clean overlay)
   symbols(
     xdry,
@@ -1607,7 +1715,7 @@ plotTransitionMatrix <- function(tmatrix) {
     lwd = 2
   )
   text(xdry, y_dry, "DRY", font = 2, cex = 1)
-  
+
   symbols(
     xwet,
     y_wet,
