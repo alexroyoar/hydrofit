@@ -446,7 +446,6 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
 #'
 #' @export
 jointSpells <- function(xdata, thr = 0.1) {
-
   if (ncol(xdata) != 2) {
     stop("This function requires exactly 2 columns (stations).")
   }
@@ -457,7 +456,8 @@ jointSpells <- function(xdata, thr = 0.1) {
   # Create Descriptive Joint States
   # 00 -> "Dry-Dry", 10 -> "Wet-Dry", etc.
   j.states <- apply(x, 1, function(i) {
-    if (any(is.na(i))) return(NA)
+    if (any(is.na(i)))
+      return(NA)
     paste0(ifelse(i[1] == 1, "W", "D"), ifelse(i[2] == 1, "W", "D"))
   })
 
@@ -482,7 +482,10 @@ jointSpells <- function(xdata, thr = 0.1) {
   pobs <- sum(j.states == "WW") / n
 
   # CPI > 1: Spatial clustering (if it rains in A, it's likely raining in B)
-  cpi <- if(pexp > 0) pobs / pexp else NA
+  cpi <- if (pexp > 0)
+    pobs / pexp
+  else
+    NA
 
   # Pattern Distribution
   pdist <- table(factor(j.states, levels = levs)) / n
@@ -642,7 +645,8 @@ objectiveFun.simple <- function(params, t.grid, phi_emp) {
   beta <- params[2]
 
   # Enforce positivity
-  if (alpha <= 0 || beta <= 0) return(1e10)
+  if (alpha <= 0 || beta <= 0)
+    return(1e10)
 
   # Theoretical CF
   phi_teo <- (1 - 1i * t.grid * beta)^(-alpha)
@@ -917,7 +921,6 @@ l2_distance <- function(x, dens_fun, q = 0.995) {
 #' matrix is singular or cannot be inverted.
 #'
 standardError <- function(model, target.fun, ...) {
-
   # args <- list(...)
 
   # Obtain the Hessian matrix with stats::optim()
@@ -1335,33 +1338,78 @@ plotDiagnostic <- function(x, res, thr = 0.1) {
   }
 
   # 3. Setup Plotting Area
-  par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), mgp = c(2.5, 0.7, 0), las = 1)
+  par(
+    mfrow = c(1, 2),
+    mar = c(4, 4, 2, 1),
+    mgp = c(2.5, 0.7, 0),
+    las = 1
+  )
 
   # --- PANEL 1: CDF Comparison ---
-  plot(mag, prob_emp, type = "s", lwd = 2.5, col = "darkorange",
-       xlab = "Precipitation (mm)", ylab = "Cumulative Probability",
-       main = "CDF Comparison", frame.plot = FALSE)
+  plot(
+    mag,
+    prob_emp,
+    type = "s",
+    lwd = 2.5,
+    col = "darkorange",
+    xlab = "Precipitation (mm)",
+    ylab = "Cumulative Probability",
+    main = "CDF Comparison",
+    frame.plot = FALSE
+  )
 
   # Add grid BEFORE the lines so it stays in the background
-  grid(nx = NA, ny = NULL, col = "lightgray", lty = "dotted")
+  grid(
+    nx = NA,
+    ny = NULL,
+    col = "lightgray",
+    lty = "dotted"
+  )
 
   lines(mag, theo_cdf, col = "darkblue", lwd = 2.5)
 
-  legend("bottomright", legend = c("Empirical", "Model (Theoretical)"),
-         col = c("darkorange", "darkblue"), lty = 1, lwd = c(2.5, 2.5),
-         cex = 0.8, inset = c(0.05, 0.05))
+  legend(
+    "bottomright",
+    legend = c("Empirical", "Model (Theoretical)"),
+    col = c("darkorange", "darkblue"),
+    lty = 1,
+    lwd = c(2.5, 2.5),
+    cex = 0.8,
+    inset = c(0.05, 0.05)
+  )
 
   # --- PANEL 2: P-P Plot (Probability-Probability) ---
   # Helps to see if the model deviates at certain probability ranges
-  plot(theo_cdf, prob_emp, pch = 21, bg = rgb(0.1, 0.1, 0.8, 0.3), col = "black",
-       xlab = "Theoretical Probabilities", ylab = "Empirical Probabilities",
-       main = "P-P Plot", xlim = c(0, 1), ylim = c(0, 1), frame.plot = FALSE)
+  plot(
+    theo_cdf,
+    prob_emp,
+    pch = 21,
+    bg = rgb(0.1, 0.1, 0.8, 0.3),
+    col = "black",
+    xlab = "Theoretical Probabilities",
+    ylab = "Empirical Probabilities",
+    main = "P-P Plot",
+    xlim = c(0, 1),
+    ylim = c(0, 1),
+    frame.plot = FALSE
+  )
 
   grid(col = "lightgray", lty = "dotted")
-  abline(0, 1, col = "firebrick", lty = 2, lwd = 1.5)
+  abline(0,
+         1,
+         col = "firebrick",
+         lty = 2,
+         lwd = 1.5)
 
   # Add a small text indicating perfect fit line
-  text(0.2, 0.8, "Perfect Fit (1:1)", col = "firebrick", srt = 45, cex = 0.7)
+  text(
+    0.2,
+    0.8,
+    "Perfect Fit (1:1)",
+    col = "firebrick",
+    srt = 45,
+    cex = 0.7
+  )
 }
 
 
