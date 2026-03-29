@@ -10,7 +10,7 @@
 #' lengths (averages), and variances of dry and wet spells in a rainfall series
 #' using a discrete-time first-order Markov Chain.
 
-
+source("./R/HydroFit_class.R")
 
 #' Fit a Gamma-Bernoulli Mixture Model for Rainfall Data
 #'
@@ -131,14 +131,18 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
   )
   se <- c(se[1], se[2] * mu)
 
-  # Return the results
-  list(
-    rain_prob = p_rain,
-    magnitude_params = c(shape = final.shape, scale = final.scale),
-    se_params = se,
-    fitted_error = fit$value,
-    convergence = fit$convergence == 0
+  # Create the final object
+  res <- new("HydroFit",
+             rain_prob = p_rain,
+             magnitude_params = c(shape = final.shape, scale = final.scale),
+             se_params = se,
+             fitted_error = fit$value,
+             convergence = fit$convergence == 0
   )
+
+  # return the results
+  return(res)
+
 }
 
 
@@ -277,15 +281,19 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     se.final <- rep(NA, 5)
   }
 
-  # Return the results
-  list(
-    rain_prob = p_rain,
-    magnitude_params = params,
-    se_params = se.final,
-    fitted_error = fit$value,
-    convergence = fit$convergence == 0
+  # Create the final object
+  res <- new("HydroFit",
+      rain_prob = p_rain,
+      magnitude_params = params,
+      se_params = se.final,
+      fitted_error = fit$value,
+      convergence = fit$convergence == 0
   )
+
+  # return the results
+  return(res)
 }
+
 
 
 #' Analyze Rainfall Spells using First-Order Markov Chains
@@ -376,12 +384,20 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
     byrow = TRUE,
     dimnames = list(c("From_Dry", "From_Wet"), c("To_Dry", "To_Wet"))
   ), 3)
+  # # Return the results
+  # list(
+  #   transitions = as.data.frame(tmatrix),
+  #   averages = averages,
+  #   variances = variances
+  # )
+  #
   # Return the results
-  list(
-    transitions = as.data.frame(tmatrix),
-    averages = averages,
-    variances = variances
+  res <- new("Spells",
+             transitions = tmatrix,
+             averages = averages,
+             variances = variances
   )
+  return(res)
 }
 
 
@@ -489,13 +505,23 @@ jointSpells <- function(xdata, thr = 0.1) {
 
   # Pattern Distribution
   pdist <- table(factor(j.states, levels = levs)) / n
+  freq = round(as.numeric(pdist), 3)
+  names(freq) = names(pdist)
 
-  return(list(
-    t_matrix = round(as.data.frame.matrix(tmatrix), 3),
-    cpi = round(cpi, 3),
-    freq = round(pdist, 3),
-    n = n
-  ))
+  # # Convert t_matrix properly
+  # tmat <- as.matrix(tmatrix)      # convierte table a matrix
+  # tmat <- round(tmat, 3)          # redondea
+  # class(tmat) <- "matrix"         # elimina "table" de la clase
+  # storage.mode(tmat) <- "numeric" # fuerza tipo numérico
+
+  # Return the results
+  res <- new("JointSpells",
+             t_matrix = tmatrix,
+             cpi = round(cpi, 3),
+             freq =freq,
+             n = n
+  )
+  return(res)
 }
 
 
