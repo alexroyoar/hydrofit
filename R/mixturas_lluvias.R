@@ -406,10 +406,10 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
 #' @description
 #' Performs a joint spatial analysis of rainfall occurrence for two
 #' meteorological stations. It estimates a 4x4 Markov Chain transition matrix
-#' and calculates the Coincidence Probability Index (CPI) to quantify
+#' and calculates a Normalized Coincidence Probability Index (nCPI) to quantify
 #' spatial dependence between the series.
 #'
-#' For a fair comparison, both series must cover same time period.
+#' For a fair comparison, both series must cover the same time period.
 #'
 #' @param xdata A data frame or matrix with exactly two columns, where each
 #'   column represents a daily precipitation time series for a specific station.
@@ -432,21 +432,27 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
 #' for consecutive days that both have valid data, ensuring the first-order
 #' Markov property is preserved without "jumping" over temporal gaps.
 #'
-#' \bold{Coincidence Probability Index (CPI):}
-#' The CPI measures spatial coupling. It is the ratio of the observed
-#' probability of joint rain (\code{WW}) to the expected probability if the
-#' stations were independent (\eqn{P(A) \times P(B)}).
+#' \bold{Normalized Coincidence Probability Index (CPI):}
+#' The CPI measures spatial coupling by comparing the observed probability of
+#' joint rain (\eqn{P_{obs}}) against the probability expected under
+#' spatial independence (\eqn{P_{exp} = P(A) \times P(B)}). The index is
+#' normalized to range from -1 to 1:
 #' \itemize{
-#'   \item \code{CPI > 1}: Positive spatial correlation (clustering).
-#'   \item \code{CPI = 1}: Spatial independence.
-#'   \item \code{CPI < 1}: Negative spatial correlation.
+#'   \item \code{CPI > 0}: Positive spatial correlation (clustering). It indicates
+#'     that joint rainfall occurs more often than expected by chance.
+#'     A value of 1 represents perfect spatial coincidence.
+#'   \item \code{CPI = 0}: Spatial independence. Rainfall at one station
+#'     provides no information about the other.
+#'   \item \code{CPI < 0}: Negative spatial correlation (exclusion). It indicates
+#'     that rainfall events are localized or mutually exclusive.
+#'     A value of -1 represents perfect spatial exclusion.
 #' }
 #'
-#' @return A list containing:
+#' @return An S4 object of class \code{JointSpells} containing:
 #' \itemize{
-#'   \item \code{t_matrix}: A 4x4 \code{data.frame} of transition probabilities
+#'   \item \code{t_matrix}: A 4x4 \code{table} of transition probabilities
 #'     (\eqn{P(State_{t+1} | State_t)}).
-#'   \item \code{cpi}: The Coincidence Probability Index.
+#'   \item \code{cpi}: The Normalized Coincidence Probability Index (nCPI).
 #'   \item \code{freq}: The relative frequency (pattern distribution) of
 #'     the four joint states.
 #'   \item \code{n}: The total number of valid (non-NA) days used in the analysis.
@@ -455,9 +461,9 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
 #' @examples
 #' \dontrun{
 #' # Assuming 'serie' contains your rainfall data
-#' pair_data <- serie[, c("Station1", "Station2")]
-#' results <- jointSpells(pair_data, thr = 0.1)
-#' print(results$cpi)
+#' xdat <- serie[, c("Station1", "Station2")]
+#' results <- jointSpells(xdat, thr = 0.1)
+#' show(results)
 #' }
 #'
 #' @export
@@ -497,27 +503,35 @@ jointSpells <- function(xdata, thr = 0.1) {
   pexp <- prod(p.individual)
   pobs <- sum(j.states == "WW") / n
 
-  # CPI > 1: Spatial clustering (if it rains in A, it's likely raining in B)
-  cpi <- if (pexp > 0)
-    pobs / pexp
-  else
-    NA
-
+  # # CPI > 1: Spatial clustering (if it rains in A, it's likely raining in B)
+  # cpi <- if (pexp > 0)
+  #   pobs / pexp
+  # else
+  #   NA
+  #
   # Pattern Distribution
   pdist <- table(factor(j.states, levels = levs)) / n
   freq = round(as.numeric(pdist), 3)
   names(freq) = names(pdist)
 
-  # # Convert t_matrix properly
-  # tmat <- as.matrix(tmatrix)      # convierte table a matrix
-  # tmat <- round(tmat, 3)          # redondea
-  # class(tmat) <- "matrix"         # elimina "table" de la clase
-  # storage.mode(tmat) <- "numeric" # fuerza tipo numérico
+  # Minimum possible pobs given the individual probabilities
+  # (worst case of negative association)
+  pmax <- min(p.individual)
+
+  if (pobs >= pexp) {
+    # Positive association (0 to +1)
+    ncpi <- if(pmax > pexp) (pobs - pexp) / (pmax - pexp) else 0
+  } else {
+    # negative or zero
+    ncpi <- if(pexp > 0) (pobs - pexp) / pexp else 0
+  }
+  # Round the results
+  cpi <- round(ncpi, 3)
 
   # Return the results
   res <- new("JointSpells",
              t_matrix = tmatrix,
-             cpi = round(cpi, 3),
+             cpi = cpi,
              freq =freq,
              n = n
   )

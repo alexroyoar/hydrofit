@@ -3,11 +3,7 @@
 #'allows a given slot to accept two different types of input values
 setClassUnion("numericOrNULL", c("numeric", "NULL"))
 
-setClass("HydroBase",
-         slots = c(
-           n = "numeric"
-         )
-)
+setClass("HydroBase", slots = c(n = "numeric"))
 
 
 #' HydroFit S4 Class Definition
@@ -47,33 +43,84 @@ HydroFitClass <- setClass(
 )
 
 
-
+#' S4 Class representing Rainfall Spells properties
+#'
+#' @description
+#' A formal class to store the statistical properties of dry and wet spells
+#' derived from a first-order Markov Chain analysis of a single station.
+#'
+#' @slot transitions A \code{matrix} containing the transition probabilities
+#'   between dry and wet states.
+#' @slot averages A \code{numeric} vector storing the theoretical mean lengths
+#'   (expected values) of dry and wet spells.
+#' @slot variances A \code{numeric} vector storing the theoretical variances
+#'   of the lengths of dry and wet spells.
+#'
 setClass("Spells",
          slots = c(
            transitions = "matrix",
            averages = "numeric",
            variances = "numeric"
-         )
+         ))
+
+#' S4 Class representing Joint Rainfall Spells for Station Pairs
+#'
+#' @description
+#' A formal class to store the results of a bivariate spatial rainfall
+#' analysis. This class extends \code{HydroBase} and includes metrics
+#' for spatial coupling and joint state transitions.
+#'
+#' @slot t_matrix A \code{table} (4x4) representing the transition probabilities
+#'   between joint spatial states (DD, WD, DW, WW).
+#' @slot cpi A \code{numeric} value representing the Coincidence Probability
+#'   Index, quantifying the spatial dependence between the two stations.
+#' @slot freq A named \code{numeric} vector containing the relative frequencies
+#'   (pattern distribution) of the four joint spatial states.
+#'
+setClass(
+  "JointSpells",
+  contains = "HydroBase",
+  slots = c(
+    t_matrix = "table",
+    cpi = "numeric",
+    freq = "numeric"
+  )
 )
 
-setClass("JointSpells",
-         contains = "HydroBase",
-         slots = c(
-           t_matrix = "table",
-           cpi = "numeric",
-           freq = "numeric"
-         )
-)
-
+#' Show method for JointSpells objects
+#'
+#' @description
+#' Custom print method for the \code{JointSpells} S4 class. It provides a
+#' clean, formatted summary of the bivariate rainfall analysis, including
+#' the transition matrix, Coincidence Probability Index (CPI), and state
+#' frequencies.
+#'
+#' @param object An object of class \code{JointSpells}.
+#'
+#' @return No return value. The function prints a summary to the console
+#' as a side effect.
+#'
+#' @docType methods
+#' @aliases show,JointSpells-method
+#' @export
 setMethod("show", "JointSpells", function(object) {
-  cat("Joint Spell Analysis\n")
-  cat("Transition Matrix (t_matrix):\n")
+  cat("========================================\n")
+  cat("       Joint Rainfall Spell Analysis     \n")
+  cat("========================================\n")
+
+  cat("Transition Matrix (P[t+1 | t]):\n")
   print(round(object@t_matrix, 3))
-  cat("CPI:", round(object@cpi, 3), "\n")
-  cat("\nFrequencies (freq):\n")
+
+  cat("\nNormalized Coincidence Probability Index (CPI):", round(object@cpi, 3), "\n")
+
+  cat("\nJoint State Frequencies (pattern_dist):\n")
   print(round(object@freq, 3))
-  cat("Observations:", object@n, "\n")
+
+  cat("\nTotal Valid Observations (n):", object@n, "\n")
+  cat("----------------------------------------\n")
 })
+
+
 
 #' Display Method for HydroFit Objects
 #'
@@ -93,6 +140,8 @@ setMethod("show", "JointSpells", function(object) {
 #'
 #' @return Invisibly returns \code{NULL}. Called automatically when printing
 #' a \code{HydroFit} object.
+#'
+#' @export
 setMethod("show", "HydroFit", function(object) {
   cat("HydroFit object\n")
   cat("Rain probability:", round(object@rain_prob, 3), "\n")
