@@ -514,16 +514,17 @@ jointSpells <- function(xdata, thr = 0.1) {
   freq = round(as.numeric(pdist), 3)
   names(freq) = names(pdist)
 
-  # Minimum possible pobs given the individual probabilities
+  # Maximum and minimum possible Pobs given the individual probabilities
   # (worst case of negative association)
   pmax <- min(p.individual)
+  pmin <- max(0, sum(p.individual) - 1) # Fréchet-Hoeffding
 
   if (pobs >= pexp) {
-    # Positive association (0 to +1)
+    # Positive or zero association (0 to +1)
     ncpi <- if(pmax > pexp) (pobs - pexp) / (pmax - pexp) else 0
   } else {
-    # negative or zero
-    ncpi <- if(pexp > 0) (pobs - pexp) / pexp else 0
+    # negative association
+    ncpi <- if(pexp > 0) (pobs - pexp) / (pexp - pmin) else 0
   }
   # Round the results
   cpi <- round(ncpi, 3)
