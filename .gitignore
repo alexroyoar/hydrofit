@@ -54,3 +54,4 @@ rsconnect/
 
 # Ignore unuseful code
 R/prueba_mixturas.R
+pr_pares.RDS
