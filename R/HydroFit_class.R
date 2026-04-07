@@ -89,6 +89,63 @@ setClass(
   )
 )
 
+
+#' S4 Class representing Rainfall Quantiles and Uncertainty
+#'
+#' @description
+#' A formal class to store estimated rainfall quantiles (return levels),
+#' their standard errors, and confidence intervals derived via the Delta Method.
+#'
+#' @slot probability Numeric. The cumulative probability (p).
+#' @slot return_period Numeric. The return period (1/(1-p)).
+#' @slot estimate Numeric. The point estimate of the quantile.
+#' @slot std_error Numeric. The standard error of the estimate.
+#' @slot ci_95 Numeric vector. The 95% confidence interval (lower and upper bounds).
+#' @slot model_type Character. Description of the model used (e.g., "Single" or "Mixture").
+#'
+#' @export
+setClass(
+  "HydroQuantile",
+  contains = "HydroBase",
+  slots = c(
+    probability = "numeric",
+    return_period = "numeric",
+    estimate = "numeric",
+    std_error = "numeric",
+    ci_95 = "numeric",
+    model_type = "character"
+  )
+)
+
+#' Show method for Quantile objects
+#'
+#' @description
+#' Custom print method for the \code{Quantile} S4 class. It provides a
+#' clean, formatted summary of the quantile analysis, the method of adjustment,
+#' the return period, the return level, the confidence intervals, and the standard
+#' error of the estimate.
+#'
+#' @param object An object of class \code{HydroQuantile}.
+#'
+#' @return No return value. The function prints a summary to the console
+#' as a side effect.
+#'
+#' @docType methods
+#' @aliases show,Quantile
+#' @export
+setMethod("show", "HydroQuantile", function(object) {
+  cat("========================================\n")
+  cat("       Rainfall Quantile Estimate        \n")
+  cat("========================================\n")
+  cat("Model Type:    ", object@model_type, "\n")
+  cat("Prob (p):      ", object@probability, "\n")
+  cat("Ret. Period:   ", object@return_period, "\n")
+  cat("Ret. Level:      ", round(object@estimate, 3), "\n")
+  cat("Std. Error:    ", round(object@std_error, 3), "\n")
+  cat("95% CI:        [", round(object@ci_95[1], 3), ",", round(object@ci_95[2], 3), "]\n")
+  cat("----------------------------------------\n")
+})
+
 #' Show method for JointSpells objects
 #'
 #' @description
@@ -150,10 +207,10 @@ setMethod("show", "HydroFit", function(object) {
   cat("Parameters:\n")
   print(object@magnitude_params)
   if (!is.null(object@se_params)) {
-    cat("Standard Errors:\n")
+    cat("\nStandard Errors:\n")
     print(object@se_params)
   } else {
-    cat("Standard Errors: Not available\n")
+    cat("\nStandard Errors: Not available\n")
   }
   cat("\nVariance-Covariance Matrix (VCOV):\n")
   if (!is.null(object@vcov)) {
@@ -161,5 +218,5 @@ setMethod("show", "HydroFit", function(object) {
   } else {
     cat("Not available\n")
   }
-  cat("Converged:", object@convergence, "\n")
+  cat("\nConverged:", object@convergence, "\n")
 })

@@ -132,11 +132,11 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
   )
   se <- NULL
   vcov <- NULL
-  
+
   # Re-scale the standard error for the scale parameter and adjust the covariance matrix accordingly
   if (!is.null(serror)) {
     se <- c(serror[["se"]][1], serror[["se"]][2] * mu)
-    
+
     # Variance-covariance matrix of the parameters
     vcov <- serror[["vcov"]]
     vcov[1, 2] <- vcov[1, 2] * mu   # Cov(alpha, beta)
@@ -146,13 +146,14 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
   }
 
   # Create the final object
-  res <- new("HydroFit",
-             rain_prob = p_rain,
-             magnitude_params = c(shape = final.shape, scale = final.scale),
-             se_params = se,
-             vcov = vcov,
-             fitted_error = fit$value,
-             convergence = fit$convergence == 0
+  res <- new(
+    "HydroFit",
+    rain_prob = p_rain,
+    magnitude_params = c(shape = final.shape, scale = final.scale),
+    se_params = se,
+    vcov = vcov,
+    fitted_error = fit$value,
+    convergence = fit$convergence == 0
   )
 
   # return the results
@@ -264,7 +265,7 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     method = "Nelder-Mead",
     hessian = TRUE
   )
-  
+
   # Transform back the scale parameter into the original scale
   pars <- fit$par
   params <- c(
@@ -273,7 +274,7 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     beta1 = pars[3] * mu,
     alpha2 = pars[4],
     beta2  = pars[5] * mu
-  ) 
+  )
 
   # Compute the uncertainty of the parameters
   serror <- standardError(
@@ -282,42 +283,43 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     t.grid = t.grid,
     phi_emp = phi_emp
   )
-  
+
   se <- NULL
   vcov <- NULL
-  
+
   if (!is.null(serror)) {
     # Standard Errors re-scaling
     se <- serror[["se"]]
     se[3] <- se[3] * mu
     se[5] <- se[5] * mu
     names(se) <- c("se_w", "se_alpha1", "se_beta1", "se_alpha2", "se_beta2")
-    
+
     # Variance-Covariance Matrix re-scaling
     v <- serror[["vcov"]]
-    
+
     # Scale-related rows and columns
     idx <- c(3, 5)
-    
+
     # Cross-covariances (Scale vs non-scale) -linear relationship-
     v[idx, -idx] <- v[idx, -idx] * mu
     v[-idx, idx] <- v[-idx, idx] * mu
-    
+
     # Variances and Covariance between scales (beta1 vs beta2)
     v[idx, idx] <- v[idx, idx] * mu^2
-    
+
     vcov <- v
     colnames(vcov) <- rownames(vcov) <- c("w", "alpha1", "beta1", "alpha2", "beta2")
   }
-  
+
   # Create the final object
-  res <- new("HydroFit",
-             rain_prob = p_rain,
-             magnitude_params = params,
-             se_params = se,
-             vcov = vcov,
-             fitted_error = fit$value,
-             convergence = fit$convergence == 0
+  res <- new(
+    "HydroFit",
+    rain_prob = p_rain,
+    magnitude_params = params,
+    se_params = se,
+    vcov = vcov,
+    fitted_error = fit$value,
+    convergence = fit$convergence == 0
   )
 
   # return the results
@@ -422,10 +424,11 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
   # )
   #
   # Return the results
-  res <- new("Spells",
-             transitions = tmatrix,
-             averages = averages,
-             variances = variances
+  res <- new(
+    "Spells",
+    transitions = tmatrix,
+    averages = averages,
+    variances = variances
   )
   return(res)
 }
@@ -551,20 +554,27 @@ jointSpells <- function(xdata, thr = 0.1) {
 
   if (pobs >= pexp) {
     # Positive or zero association (0 to +1)
-    ncpi <- if(pmax > pexp) (pobs - pexp) / (pmax - pexp) else 0
+    ncpi <- if (pmax > pexp)
+      (pobs - pexp) / (pmax - pexp)
+    else
+      0
   } else {
     # negative association
-    ncpi <- if(pexp > 0) (pobs - pexp) / (pexp - pmin) else 0
+    ncpi <- if (pexp > 0)
+      (pobs - pexp) / (pexp - pmin)
+    else
+      0
   }
   # Round the results
   cpi <- round(ncpi, 3)
 
   # Return the results
-  res <- new("JointSpells",
-             t_matrix = tmatrix,
-             cpi = cpi,
-             freq =freq,
-             n = n
+  res <- new(
+    "JointSpells",
+    t_matrix = tmatrix,
+    cpi = cpi,
+    freq = freq,
+    n = n
   )
   return(res)
 }
@@ -971,49 +981,52 @@ l2_distance <- function(x, dens_fun, q = 0.995) {
 #' Compute Standard Errors and Variance-Covariance Matrix
 #'
 #' @description
-#' Calculates the standard errors and the variance-covariance matrix for 
-#' parameters estimated via \code{stats::optim}. It employs a failover strategy 
+#' Calculates the standard errors and the variance-covariance matrix for
+#' parameters estimated via \code{stats::optim}. It employs a failover strategy
 #' between the optimizer's Hessian and a high-precision numerical Hessian.
 #'
-#' @param model An object of class \code{optim} containing at least \code{par} 
+#' @param model An object of class \code{optim} containing at least \code{par}
 #' and optionally \code{hessian}.
-#' @param target.fun The objective function that was minimized. The first 
+#' @param target.fun The objective function that was minimized. The first
 #' argument must be the parameter vector.
-#' @param ... Additional arguments passed to \code{target.fun} (e.g., \code{t.grid}, 
+#' @param ... Additional arguments passed to \code{target.fun} (e.g., \code{t.grid},
 #' \code{phi_emp}).
 #'
 #' @details
-#' The function first attempts to use the Hessian matrix returned by \code{optim}. 
-#' If missing, it computes a numerical Hessian using \code{numDeriv::hessian} 
-#' (Richardson extrapolation). The variance-covariance matrix is obtained by 
-#' inverting the Hessian (\eqn{H^{-1}}), which represents the Observed Fisher 
+#' The function first attempts to use the Hessian matrix returned by \code{optim}.
+#' If missing, it computes a numerical Hessian using \code{numDeriv::hessian}
+#' (Richardson extrapolation). The variance-covariance matrix is obtained by
+#' inverting the Hessian (\eqn{H^{-1}}), which represents the Observed Fisher
 #' Information in a likelihood context.
 #'
 #' @return A list with two components:
 #' \itemize{
-#'   \item \code{se}: Numeric vector of standard errors (square root of the 
+#'   \item \code{se}: Numeric vector of standard errors (square root of the
 #'   diagonal of the vcov matrix).
 #'   \item \code{vcov}: The variance-covariance matrix.
-#' } 
+#' }
 #' Returns \code{NULL} if the Hessian is singular or non-invertible.
 standardError <- function(model, target.fun, ...) {
-
   # Obtain the Hessian matrix with stats::optim()
   H <- model$hessian
-  
+
   # If it fails, try again with numDeriv (more precise)
   if (is.null(H)) {
-    H <- tryCatch(numDeriv::hessian(target.fun, model$par, ...), 
-                         error = function(e) NULL)
+    H <- tryCatch(
+      numDeriv::hessian(target.fun, model$par, ...),
+      error = function(e)
+        NULL
+    )
   }
-  
+
   # If we have a valid Hessian, calculate the variance-covariance matrix and SE
   res <- tryCatch({
     v.cov <- solve(H)
     se <- sqrt(diag(v.cov))
-    list(se = se, vcov = v.cov) 
-  }, error = function(e) NULL) # If the Hessian is singular or cannot be inverted, return NULL
-  
+    list(se = se, vcov = v.cov)
+  }, error = function(e)
+    NULL) # If the Hessian is singular or cannot be inverted, return NULL
+
   # Return the results
   return(res)
 }
@@ -1853,8 +1866,8 @@ plotTransitionMatrix <- function(tmatrix) {
 #' Compute the Variability of the Score (J Matrix)
 #'
 #' @description
-#' Calculates the J matrix (Outer Product of Gradients) for the ECF-based 
-#' pseudo-likelihood. This matrix represents the variability of the individual 
+#' Calculates the J matrix (Outer Product of Gradients) for the ECF-based
+#' pseudo-likelihood. This matrix represents the variability of the individual
 #' gradients across observations.
 #'
 #' @param opt_params Numeric vector of length 2 (alpha, beta) from the optimization.
@@ -1862,8 +1875,8 @@ plotTransitionMatrix <- function(tmatrix) {
 #' @param t.grid Numeric vector of frequencies used for the ECF.
 #'
 #' @details
-#' This function uses a functional programming approach (\code{sapply}) and 
-#' numerical differentiation (\code{numDeriv}) to build the Jacobian matrix 
+#' This function uses a functional programming approach (\code{sapply}) and
+#' numerical differentiation (\code{numDeriv}) to build the Jacobian matrix
 #' of the log-loss function.
 #'
 #' @return A 2x2 variance-covariance matrix of the gradients (J).
@@ -1872,33 +1885,33 @@ compute_J_matrix <- function(opt_params, magnitudescal, t.grid) {
   # opt_params: optimal parameters (alpha, beta) from optim()
   # magnitudescal: the vector of scaled rainfall magnitudes
   # t.grid: the frequencies used in the ECF
-  
+
   n <- length(magnitudescal)
-  
-  # Use sapply to iterate over each observation. 
+
+  # Use sapply to iterate over each observation.
   # For each x_i, we compute the individual ECF and then its gradient.
   # The result 'grads_list' will be a 2 x N_mag matrix.
-  gradsl<- sapply(magnitudescal, function(xi) {
+  gradsl <- sapply(magnitudescal, function(xi) {
     # Compute the Empirical Characteristic Function for a single observation
     phi_i <- ecf(xi, t.grid)
-    
+
     # Calculate the gradient of the log-objective function for this specific observation
     # evaluated at the optimal parameter values.
     numDeriv::grad(
-      func = objectiveFun.simple, 
-      x = opt_params, 
-      t.grid = t.grid, 
+      func = objectiveFun.simple,
+      x = opt_params,
+      t.grid = t.grid,
       phi_emp = phi_i
     )
   })
-  
+
   # Transpose to get an N_mag x 2 matrix (rows = observations, cols = parameters)
   grads <- t(gradsl)
-  
+
   # Compute J as the average of the outer products of the individual gradients:
   # J = (1/n) * sum( grad_i %*% grad_i^T ) which is equivalent to (G^T %*% G) / n
   J <- (t(grads) %*% grads) / n
-  
+
   return(J)
 }
 
@@ -1906,44 +1919,134 @@ compute_J_matrix <- function(opt_params, magnitudescal, t.grid) {
 #' Predict Quantiles with Uncertainty using the Delta Method
 #'
 #' @description
-#' Estimates rainfall quantiles (return levels) for a given probability and 
-#' propagates parameter uncertainty using the Delta Method.
+#' Estimates rainfall quantiles (return levels) for a given cumulative probability
+#' and propagates parameter uncertainty using the Delta Method. This function
+#' automatically detects if the input is a single Gamma or a Mixture Gamma model.
 #'
-#' @param fit A \code{HydroFit} object containing the estimated parameters.
-#' @param p Numeric. The cumulative probability (e.g., 0.98 for a 50-year return period).
+#' @param fit A \code{HydroFit} object containing the estimated parameters,
+#'   covariance matrix, and sample size.
+#' @param p Numeric. The cumulative probability (0 < p < 1). For example,
+#'   \code{p = 0.99} corresponds to a 100-event return period.
 #'
 #' @details
-#' The Delta Method approximates the variance of the quantile function 
-#' \eqn{x_p = g(\alpha, \beta)} by projecting the parameter covariance matrix 
-#' through the gradient of the Gamma quantile function:
-#' \eqn{Var(x_p) \approx \nabla g^T \cdot \Sigma \cdot \nabla g}.
+#' The function calculates the return level (quantile) \eqn{x_p}. For single
+#' Gamma models, it uses the analytical quantile function. For Mixture Gamma
+#' models, it numerically solves:
+#' \deqn{w \cdot F_1(x|\alpha_1, \beta_1) + (1-w) \cdot F_2(x|\alpha_2, \beta_2) - p = 0}
 #'
-#' @return A list containing the point estimate, standard error, and a 95% 
-#' confidence interval for the quantile.
+#' Uncertainty is propagated via the Delta Method, which approximates the
+#' variance of the quantile estimate by projecting the parameter covariance
+#' matrix \eqn{\Sigma} through the gradient of the quantile function \eqn{g(\theta)}:
+#' \deqn{Var(x_p) \approx \nabla g^T \cdot \Sigma \cdot \nabla g}
+#'
+#' @return An S4 object of class \code{\link{HydroQuantile}} containing the
+#'   estimate, standard error, 95\% confidence interval, and model metadata.
+#'
+#' @seealso \code{\link{HydroFit}}, \code{\link{HydroQuantile}}
+#'
+#' @examples
+#' \dontrun{
+#' # Assuming 'fit_obj' is a HydroFit object from complexFit()
+#' q_100 <- Quantile(fit_obj, p = 0.99)
+#' show(q_100)
+#' }
+#'
 #' @export
 Quantile <- function(fit, p = 0.95) {
-  
+  # Input validation
+  if (!inherits(fit, "HydroFit")) {
+    stop("The 'fit' argument must be a 'HydroFit' object.")
+  }
+  if (!is.numeric(p) || p <= 0 || p >= 1) {
+    stop("The 'p' argument must be a numeric value between 0 and 1.")
+  }
+
   # Quantile function for the Gamma distribution given the fitted parameters
   theta_hat <- fit@magnitude_params
   v.cov <- fit@vcov
-  qq <- stats::qgamma(p, shape = theta_hat[1], scale = theta_hat[2])
-  
+  qq <- getQuantile(theta_hat, p = p)
+  npars <- length(theta_hat)
+
   # Jacobian of the quantile function
-  grad_q <- numDeriv::grad(
-    func = function(params) stats::qgamma(p, shape = params[1], scale = params[2]), 
-    x = theta_hat
-  )
-  
+  grad_q <- numDeriv::grad(func = getQuantile, x = theta_hat, p = p)
+
   # Variance propagation using Delta Method
   varq <- t(grad_q) %*% v.cov %*% grad_q
   se_q <- sqrt(as.numeric(varq))
-  
+
   # Return the results
-  return(list(
+  res <- new(
+    "HydroQuantile",
     probability = p,
     return_period = 1 / (1 - p),
-    quantile_estimate = qq,
+    estimate = qq,
     std_error = se_q,
-    ci_95 = c(low = qq - 1.96 * se_q, high = qq + 1.96 * se_q)
-  ))
+    ci_95 = c(low = qq - 1.96 * se_q, high = qq + 1.96 * se_q),
+    model_type = ifelse(npars == 5, "Mixture Gamma", "Single Gamma")
+  )
+
+  return(res)
+}
+
+
+#' Quantile Function for Single and Mixture Gamma Distributions
+#'
+#' @description
+#' Calculates the quantile (inverse CDF) for either a standard Gamma
+#' distribution or a two-component Gamma mixture. This is a helper function
+#' designed to be used within the Delta Method for uncertainty propagation.
+#'
+#' @param params A numeric vector of distribution parameters.
+#'   If \code{length(params) == 2}, it is treated as a single Gamma (\code{shape, scale}).
+#'   If \code{length(params) == 5}, it is treated as a mixture Gamma
+#'   (\code{w, alpha1, beta1, alpha2, beta2}).
+#' @param p Numeric. The cumulative probability (e.g., 0.98 for a 50-year return period).
+#'
+#' @details
+#' For the single Gamma case, it wraps \code{stats::qgamma}. For the mixture
+#' case, since no analytical inverse exists, it finds the root of the
+#' cumulative distribution function (CDF) numerically using \code{stats::uniroot}.
+#' The objective function for the root search is:
+#' \deqn{f(x) = [w \cdot F_1(x|\alpha_1, \beta_1) + (1-w) \cdot F_2(x|\alpha_2, \beta_2)] - p}
+#' where \eqn{p} is the target probability defined in the parent environment.
+#'
+#' @return A numeric value representing the rainfall magnitude (quantile)
+#'   for the given parameters and probability.
+#'
+#' @note
+#' This function relies on \code{p} being defined in the calling environment
+#' (usually \code{Quantile}), which is standard for internal functions called
+#' by \code{numDeriv::grad}.
+#'
+#' @seealso \code{\link{
+getQuantile <- function(params, p) {
+  if (length(params) == 2) {
+    # Case: Single Gamma (shape, scale)
+    return(stats::qgamma(p, shape = params[1], scale = params[2]))
+  } else {
+    # Case: Mixture Gamma (w, alpha1, beta1, alpha2, beta2)
+    w <- params[1]
+    a1 <- params[2]
+    b1 <- params[3]
+    a2 <- params[4]
+    b2 <- params[5]
+
+    # Objective function for root finding: Mixed CDF - p
+    target <- function(x) {
+      (
+        w * stats::pgamma(x, shape = a1, scale = b1) +
+          (1 - w) * stats::pgamma(x, shape = a2, scale = b2)
+      ) - p
+    }
+
+    # Search range: from 0 to a very high percentile of the dominant component
+    upper.bound <- max(stats::qgamma(0.9999, a1, b1),
+                       stats::qgamma(0.9999, a2, b2))
+
+    res <- stats::uniroot(target,
+                          lower = 0,
+                          upper = upper.bound,
+                          extendInt = "yes")
+    return(res$root)
+  }
 }
