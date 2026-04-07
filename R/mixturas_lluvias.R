@@ -42,6 +42,7 @@ source("./R/HydroFit_class.R")
 #'   \item \code{rain_prob}: Estimated probability of an event occurring.
 #'   \item \code{magnitude_params}: A named vector with the fitted \code{shape}
 #'     (\eqn{\alpha}) and \code{scale} (\eqn{\beta}) parameters.
+#'   \item \code{vcov}: The variance-covariance matrix of the estimated parameters.
 #'   \item \code{fitted_error}: The value of the objective function at the optimum.
 #'   \item \code{convergence}: Logical; \code{TRUE} if the optimization converged.
 #' }
@@ -122,20 +123,34 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
   final.scale <- fit$par[2] * mu
 
   # Compute the standard error of the parameters
-  se <- standardError(
+  serror <- standardError(
     fit,
     target.fun = objectiveFun.simple,
     t.grid = t.grid,
     phi_emp = phi_emp,
     dat = magnitudescal
   )
-  se <- c(se[1], se[2] * mu)
+  se <- NULL
+  vcov <- NULL
+  
+  # Re-scale the standard error for the scale parameter and adjust the covariance matrix accordingly
+  if (!is.null(serror)) {
+    se <- c(serror[["se"]][1], serror[["se"]][2] * mu)
+    
+    # Variance-covariance matrix of the parameters
+    vcov <- serror[["vcov"]]
+    vcov[1, 2] <- vcov[1, 2] * mu   # Cov(alpha, beta)
+    vcov[2, 1] <- vcov[2, 1] * mu   # Cov(beta, alpha)
+    vcov[2, 2] <- vcov[2, 2] * mu^2 # Var(beta)
+    colnames(vcov) <- rownames(vcov) <- c("shape", "scale")
+  }
 
   # Create the final object
   res <- new("HydroFit",
              rain_prob = p_rain,
              magnitude_params = c(shape = final.shape, scale = final.scale),
              se_params = se,
+             vcov = vcov,
              fitted_error = fit$value,
              convergence = fit$convergence == 0
   )
@@ -176,6 +191,7 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
 #'   \item \code{magnitude_params}: A named vector containing the five fitted
 #'     parameters: \code{w} (weight), \code{alpha1}/\code{beta1} (primary component),
 #'     and \code{alpha2}/\code{beta2} (tail component).
+#'   \item \code{vcov}: The variance-covariance matrix of the estimated parameters.
 #'   \item \code{fitted_error}: The value of the objective function at the optimum.
 #'   \item \code{convergence}: Logical; \code{TRUE} if the \code{optim} algorithm
 #'     converged successfully.
@@ -248,46 +264,60 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     method = "Nelder-Mead",
     hessian = TRUE
   )
+  
+  # Transform back the scale parameter into the original scale
+  pars <- fit$par
+  params <- c(
+    w = pars[1],
+    alpha1 = pars[2],
+    beta1 = pars[3] * mu,
+    alpha2 = pars[4],
+    beta2  = pars[5] * mu
+  ) 
 
-  # Compute the standard error of the parameters
-  se <- standardError(
+  # Compute the uncertainty of the parameters
+  serror <- standardError(
     model = fit,
     target.fun = objectiveFun.complex,
     t.grid = t.grid,
     phi_emp = phi_emp
   )
-
-  pars <- fit$par
-  # transform back the scale parameter into the original
-  # scale
-  params <- c(
-    w      = pars[1],
-    alpha1 = pars[2],
-    beta1  = pars[3] * mu,
-    alpha2 = pars[4],
-    beta2  = pars[5] * mu
-  )
-
-  # Re-escale the standard error
-  if (!is.null(se)) {
-    se.final <- c(
-      se_w      = se[1],
-      se_alpha1 = se[2],
-      se_beta1  = se[3] * mu,
-      se_alpha2 = se[4],
-      se_beta2  = se[5] * mu
-    )
-  } else {
-    se.final <- rep(NA, 5)
+  
+  se <- NULL
+  vcov <- NULL
+  
+  if (!is.null(serror)) {
+    # Standard Errors re-scaling
+    se <- serror[["se"]]
+    se[3] <- se[3] * mu
+    se[5] <- se[5] * mu
+    names(se) <- c("se_w", "se_alpha1", "se_beta1", "se_alpha2", "se_beta2")
+    
+    # Variance-Covariance Matrix re-scaling
+    v <- serror[["vcov"]]
+    
+    # Scale-related rows and columns
+    idx <- c(3, 5)
+    
+    # Cross-covariances (Scale vs non-scale) -linear relationship-
+    v[idx, -idx] <- v[idx, -idx] * mu
+    v[-idx, idx] <- v[-idx, idx] * mu
+    
+    # Variances and Covariance between scales (beta1 vs beta2)
+    v[idx, idx] <- v[idx, idx] * mu^2
+    
+    vcov <- v
+    colnames(vcov) <- rownames(vcov) <- c("w", "alpha1", "beta1", "alpha2", "beta2")
   }
-
+  
   # Create the final object
   res <- new("HydroFit",
-      rain_prob = p_rain,
-      magnitude_params = params,
-      se_params = se.final,
-      fitted_error = fit$value,
-      convergence = fit$convergence == 0
+             rain_prob = p_rain,
+             magnitude_params = params,
+             se_params = se,
+             vcov = vcov,
+             fitted_error = fit$value,
+             convergence = fit$convergence == 0
   )
 
   # return the results
@@ -938,59 +968,54 @@ l2_distance <- function(x, dens_fun, q = 0.995) {
   sum((emp$y - model)^2) * dx
 }
 
-#' Estimate Standard Errors for Optimized Parameters
+#' Compute Standard Errors and Variance-Covariance Matrix
 #'
 #' @description
-#' Calculates the standard errors of parameters adjusted via mathematical optimization.
-#' It employs a "failover" strategy: first attempting to use the Hessian from the
-#' `optim` object, and if that fails (e.g., due to singularity), it re-calculates
-#' a high-precision Hessian using the `numDeriv` package.
+#' Calculates the standard errors and the variance-covariance matrix for 
+#' parameters estimated via \code{stats::optim}. It employs a failover strategy 
+#' between the optimizer's Hessian and a high-precision numerical Hessian.
 #'
-#' @param model An object returned by \code{stats::optim()}.
-#' @param target.fun The objective function that was minimized/maximized.
-#'        The first argument of this function must be the parameter vector.
-#' @param ... Additional arguments passed to \code{target.fun} (e.g., t.grid, phi_emp, dat).
+#' @param model An object of class \code{optim} containing at least \code{par} 
+#' and optionally \code{hessian}.
+#' @param target.fun The objective function that was minimized. The first 
+#' argument must be the parameter vector.
+#' @param ... Additional arguments passed to \code{target.fun} (e.g., \code{t.grid}, 
+#' \code{phi_emp}).
 #'
 #' @details
-#' The function first tries to invert the Hessian matrix provided by \code{optim}.
-#' If the inversion fails or the Hessian is missing, it uses \code{numDeriv::hessian}
-#' which employs Richardson extrapolation for higher numerical stability.
-#' Standard errors are the square root of the diagonal elements of the inverse Hessian
-#' (the variance-covariance matrix).
+#' The function first attempts to use the Hessian matrix returned by \code{optim}. 
+#' If missing, it computes a numerical Hessian using \code{numDeriv::hessian} 
+#' (Richardson extrapolation). The variance-covariance matrix is obtained by 
+#' inverting the Hessian (\eqn{H^{-1}}), which represents the Observed Fisher 
+#' Information in a likelihood context.
 #'
-#' @return A numeric vector of standard errors, or \code{NULL} if the Hessian
-#' matrix is singular or cannot be inverted.
-#'
+#' @return A list with two components:
+#' \itemize{
+#'   \item \code{se}: Numeric vector of standard errors (square root of the 
+#'   diagonal of the vcov matrix).
+#'   \item \code{vcov}: The variance-covariance matrix.
+#' } 
+#' Returns \code{NULL} if the Hessian is singular or non-invertible.
 standardError <- function(model, target.fun, ...) {
-  # args <- list(...)
 
   # Obtain the Hessian matrix with stats::optim()
-  se <- tryCatch({
-    if (is.null(model$hessian))
-      stop()
-    v.cov <- solve(model$hessian)
-    sqrt(diag(v.cov))
-  }, error = function(e) {
-    # If it fails, try again with numDeriv (more precise)
-    tryCatch({
-      h.num <- numDeriv::hessian(
-        func = function(x)
-          target.fun(
-            params = x,
-            t.grid = t.grid,
-            phi_emp = phi_emp
-          ),
-        x = model$par
-      )
-      v.cov <- solve(h.num)
-      sqrt(diag(v.cov))
-    }, error = function(e2) {
-      # If both fails return NULL
-      return(NULL)
-    })
-  })
-
-  return(se)
+  H <- model$hessian
+  
+  # If it fails, try again with numDeriv (more precise)
+  if (is.null(H)) {
+    H <- tryCatch(numDeriv::hessian(target.fun, model$par, ...), 
+                         error = function(e) NULL)
+  }
+  
+  # If we have a valid Hessian, calculate the variance-covariance matrix and SE
+  res <- tryCatch({
+    v.cov <- solve(H)
+    se <- sqrt(diag(v.cov))
+    list(se = se, vcov = v.cov) 
+  }, error = function(e) NULL) # If the Hessian is singular or cannot be inverted, return NULL
+  
+  # Return the results
+  return(res)
 }
 
 #' Plot Gamma Distribution Fit for Rainfall Magnitudes
@@ -1823,4 +1848,102 @@ plotTransitionMatrix <- function(tmatrix) {
     cex = 1,
     col = "white"
   )
+}
+
+#' Compute the Variability of the Score (J Matrix)
+#'
+#' @description
+#' Calculates the J matrix (Outer Product of Gradients) for the ECF-based 
+#' pseudo-likelihood. This matrix represents the variability of the individual 
+#' gradients across observations.
+#'
+#' @param opt_params Numeric vector of length 2 (alpha, beta) from the optimization.
+#' @param magnitudescal Numeric vector of scaled rainfall magnitudes.
+#' @param t.grid Numeric vector of frequencies used for the ECF.
+#'
+#' @details
+#' This function uses a functional programming approach (\code{sapply}) and 
+#' numerical differentiation (\code{numDeriv}) to build the Jacobian matrix 
+#' of the log-loss function.
+#'
+#' @return A 2x2 variance-covariance matrix of the gradients (J).
+#' @keywords internal
+compute_J_matrix <- function(opt_params, magnitudescal, t.grid) {
+  # opt_params: optimal parameters (alpha, beta) from optim()
+  # magnitudescal: the vector of scaled rainfall magnitudes
+  # t.grid: the frequencies used in the ECF
+  
+  n <- length(magnitudescal)
+  
+  # Use sapply to iterate over each observation. 
+  # For each x_i, we compute the individual ECF and then its gradient.
+  # The result 'grads_list' will be a 2 x N_mag matrix.
+  gradsl<- sapply(magnitudescal, function(xi) {
+    # Compute the Empirical Characteristic Function for a single observation
+    phi_i <- ecf(xi, t.grid)
+    
+    # Calculate the gradient of the log-objective function for this specific observation
+    # evaluated at the optimal parameter values.
+    numDeriv::grad(
+      func = objectiveFun.simple, 
+      x = opt_params, 
+      t.grid = t.grid, 
+      phi_emp = phi_i
+    )
+  })
+  
+  # Transpose to get an N_mag x 2 matrix (rows = observations, cols = parameters)
+  grads <- t(gradsl)
+  
+  # Compute J as the average of the outer products of the individual gradients:
+  # J = (1/n) * sum( grad_i %*% grad_i^T ) which is equivalent to (G^T %*% G) / n
+  J <- (t(grads) %*% grads) / n
+  
+  return(J)
+}
+
+
+#' Predict Quantiles with Uncertainty using the Delta Method
+#'
+#' @description
+#' Estimates rainfall quantiles (return levels) for a given probability and 
+#' propagates parameter uncertainty using the Delta Method.
+#'
+#' @param fit A \code{HydroFit} object containing the estimated parameters.
+#' @param p Numeric. The cumulative probability (e.g., 0.98 for a 50-year return period).
+#'
+#' @details
+#' The Delta Method approximates the variance of the quantile function 
+#' \eqn{x_p = g(\alpha, \beta)} by projecting the parameter covariance matrix 
+#' through the gradient of the Gamma quantile function:
+#' \eqn{Var(x_p) \approx \nabla g^T \cdot \Sigma \cdot \nabla g}.
+#'
+#' @return A list containing the point estimate, standard error, and a 95% 
+#' confidence interval for the quantile.
+#' @export
+Quantile <- function(fit, p = 0.95) {
+  
+  # Quantile function for the Gamma distribution given the fitted parameters
+  theta_hat <- fit@magnitude_params
+  v.cov <- fit@vcov
+  qq <- stats::qgamma(p, shape = theta_hat[1], scale = theta_hat[2])
+  
+  # Jacobian of the quantile function
+  grad_q <- numDeriv::grad(
+    func = function(params) stats::qgamma(p, shape = params[1], scale = params[2]), 
+    x = theta_hat
+  )
+  
+  # Variance propagation using Delta Method
+  varq <- t(grad_q) %*% v.cov %*% grad_q
+  se_q <- sqrt(as.numeric(varq))
+  
+  # Return the results
+  return(list(
+    probability = p,
+    return_period = 1 / (1 - p),
+    quantile_estimate = qq,
+    std_error = se_q,
+    ci_95 = c(low = qq - 1.96 * se_q, high = qq + 1.96 * se_q)
+  ))
 }

@@ -2,6 +2,7 @@
 #'
 #'allows a given slot to accept two different types of input values
 setClassUnion("numericOrNULL", c("numeric", "NULL"))
+setClassUnion("matrixOrNULL", c("matrix", "NULL"))
 
 setClass("HydroBase", slots = c(n = "numeric"))
 
@@ -37,6 +38,7 @@ HydroFitClass <- setClass(
     rain_prob = "numeric",
     magnitude_params = "numeric",
     se_params = "numericOrNULL",
+    vcov = "matrixOrNULL",
     fitted_error = "numeric",
     convergence = "logical"
   )
@@ -152,6 +154,12 @@ setMethod("show", "HydroFit", function(object) {
     print(object@se_params)
   } else {
     cat("Standard Errors: Not available\n")
+  }
+  cat("\nVariance-Covariance Matrix (VCOV):\n")
+  if (!is.null(object@vcov)) {
+    print(round(object@vcov, 6))
+  } else {
+    cat("Not available\n")
   }
   cat("Converged:", object@convergence, "\n")
 })
