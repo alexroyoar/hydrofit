@@ -1,16 +1,35 @@
 Package: hydrofit
 Type: Package
-Title: What the Package Does (Title Case)
+Title: hydrofit: A set of statistical tools to fit probabilistic models to daily precipitation series
 Version: 0.1.0
 Authors@R: c(
     person(
-      "Jane", "Doe",
-      email = "jane@example.com",
+      "Alejandro", "Royo-Aranda",
+      email = "a.royo@csic.es",
+      orcid = "0009-0004-1904-1176",
       role = c("aut", "cre")
-    )
+    ),
+    person(
+      'Jesús', 'Asín-Lafuente', 
+	    email='jasin@unizar.es',
+	    orcid = "0000-0002-0174-789X",
+	    role=c('aut')
+	    ),
+    person(
+      'Santiago', 'Beguería', 
+  	  email='santiago.begueria@csic.es',
+  	  orcid = "0000-0002-3974-2947",
+      role=c('aut')
+  	  )
   )
-Description: More about what it does (maybe more than one line).
-    Continuation lines should be indented.
-License: What license is it under?
+Description: Provides functions to fit probabilistic mixture models to 
+    precipitation series using the Empirical Characteristic Function (ECF) and 
+    the Generalized Method of Moments (GMM). The package also enables the estimation 
+    of transition probabilities and the modeling of dry and wet spells for 
+    individual or joint series using First-Order Markov Chains. Furthermore, it 
+    facilitates the estimation of return levels and return periods. 
+URL: https://lcsc.csic.es
+License: file LICENSE
 Encoding: UTF-8
 LazyData: true
+RoxygenNote: 7.3.3

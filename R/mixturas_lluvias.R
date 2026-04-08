@@ -1926,12 +1926,19 @@ compute_J_matrix <- function(opt_params, magnitudescal, t.grid) {
 #' @param fit A \code{HydroFit} object containing the estimated parameters,
 #'   covariance matrix, and sample size.
 #' @param p Numeric. The cumulative probability (0 < p < 1). For example,
-#'   \code{p = 0.99} corresponds to a 100-event return period.
+#'   \code{p = 0.99} corresponds to a 100-event return period. To obtain annual
+#'   or monthly return periods, use \code{\link{cumprob}} to calculate the
+#'   appropriate \code{p}.
 #'
 #' @details
-#' The function calculates the return level (quantile) \eqn{x_p}. For single
-#' Gamma models, it uses the analytical quantile function. For Mixture Gamma
-#' models, it numerically solves:
+#' The function calculates the return level (quantile) \eqn{x_p}. By default,
+#' the calculation is based on the daily event scale. If the user wishes to
+#' obtain return levels for annual or monthly scales, the \code{p} argument
+#' must be adjusted using the \code{\link{cumprob}} function, which accounts
+#' for the average rainfall frequency (\eqn{\lambda}).
+#'
+#' For single Gamma models, it uses the analytical quantile function. For
+#' Mixture Gamma models, it numerically solves:
 #' \deqn{w \cdot F_1(x|\alpha_1, \beta_1) + (1-w) \cdot F_2(x|\alpha_2, \beta_2) - p = 0}
 #'
 #' Uncertainty is propagated via the Delta Method, which approximates the
@@ -1986,6 +1993,71 @@ Quantile <- function(fit, p = 0.95) {
   )
 
   return(res)
+}
+
+
+#' Calculate Cumulative Probability for Return Periods
+#'
+#' @description
+#' Facilitates the calculation of the cumulative probability argument (\code{p})
+#' required by the \code{\link{Quantile}} function. It allows users to easily
+#' translate annual or monthly return periods into the daily event scale used
+#' by the rainfall models.
+#'
+#' @param rain_prob Numeric. The probability of a day being wet (0-1),
+#'   typically extracted from a \code{HydroFit} object (\code{fit@rain_prob}).
+#' @param rp Numeric. The return period value (e.g., 100).
+#' @param scale Character. The time scale of the return period:
+#'   \code{"annual"} (default) or \code{"monthly"}.
+#'
+#' @details
+#' Since the magnitude models (Single or Mixture Gamma) are fitted on a daily
+#' event basis, the \code{\link{Quantile}} function expects a probability \code{p}
+#' relative to those events. This function uses the Poisson approximation for
+#' extreme value processes to calculate that \code{p} based on the average
+#' number of wet days in the specified \code{scale}:
+#' \deqn{p = \exp(-1 / (rp \cdot \lambda))}
+#' where \eqn{\lambda} is the average number of rain events per year or month.
+#'
+#' @return A numeric value representing the cumulative probability \eqn{p},
+#'   ready to be used as an input for \code{\link{Quantile}}.
+#'
+#' @examples
+#' \dontrun{
+#' # Calculate the probability for a 100-year return period
+#' p100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")
+#'
+#' # Use it to get the rainfall magnitude (Return Level)
+#' Quantile(fit, p = p100)
+#' }
+#'
+#' @export
+cumprob <- function(rain_prob,
+                    rp = 100,
+                    scale = c("annual", "monthly")) {
+  # Match the scale argument to allow short versions (e.g., "ann")
+  scale <- match.arg(scale)
+
+  # Input checks
+  if (rain_prob <= 0 || rain_prob > 1) {
+    stop("rain_prob must be between 0 and 1 (exclusive of 0).")
+  }
+  if (rp <= 0) {
+    stop("rp must be a positive number.")
+  }
+
+  # Define the multiplier based on the temporal scale
+  # 365.25 days/year or approx 30.44 days/month
+  sc <- switch(scale, "annual"  = 365.25, "monthly" = 365.25 / 12)
+
+  # Lambda calculation (average rain events per scale period)
+  lambda <- rain_prob * sc
+
+  # p critic calculation based on the Poisson aproximation for puntual processes
+  # of extreme events
+  p <- exp(-1 / (rp * lambda))
+
+  return(p)
 }
 
 
