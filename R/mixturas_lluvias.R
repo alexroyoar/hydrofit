@@ -661,7 +661,7 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' Parzen, E. (1962). On estimation of a probability density function and mode.
 #' \emph{The Annals of Mathematical Statistics}.
 #'
-#' @export
+#' @intern
 #'
 #' @examples
 #' set.seed(123)
@@ -876,7 +876,6 @@ checkModels <- function(x, ...) {
 #' @param par A named numeric vector containing \code{"shape"} and \code{"scale"}.
 #'
 #' @return A numeric vector of the same length as \code{x}.
-#' @export
 gammaDensity <- function(x, par) {
   dgamma(x, shape = par["shape"], scale = par["scale"])
 }
@@ -895,7 +894,6 @@ gammaDensity <- function(x, par) {
 #'
 #' @return A numeric vector representing the weighted sum of the two
 #'   Gamma densities.
-#' @export
 biModalGamma <- function(x, par) {
   w <- par["w"]
   w * dgamma(x, shape = par["alpha1"], scale = par["beta1"]) +
@@ -1039,8 +1037,7 @@ standardError <- function(model, target.fun, ...) {
 #' and superimposes the theoretical Gamma density curve using estimated parameters.
 #'
 #' @param x A numeric vector containing the rainfall series.
-#' @param params A named numeric vector with \code{"shape"} and \code{"scale"}
-#'   parameters (representing \eqn{\alpha} and \eqn{\beta} respectively).
+#' @param fit A \code{HydroFit} object containing the estimated parameters,
 #' @param thr A non-negative numeric value serving as the rainfall threshold.
 #'   Only values strictly greater than \code{thr} are plotted. Default is 0.1.
 #' @param legend Logical. If TRUE, legend will be displayed in the plot. Default
@@ -1075,7 +1072,7 @@ standardError <- function(model, target.fun, ...) {
 #' plotGammaFit(rain_data, params = my_params, xlab = "Precipitation (mm)")
 #' }
 plotGammaFit <- function(x,
-                         params,
+                         fit,
                          thr = 0.1,
                          legend = TRUE,
                          ...) {
@@ -1088,6 +1085,9 @@ plotGammaFit <- function(x,
   }
   if (!is.logical(legend)) {
     stop("legend argument must be logical.")
+  }
+  if (!inherits(fit, "HydroFit")) {
+    stop("The 'fit' argument must be a 'HydroFit' object.")
   }
 
   # Remove missing values
@@ -1157,6 +1157,8 @@ plotGammaFit <- function(x,
   axis(2)
   box()
 
+  params <- fit@magnitude_params
+
   # Theoretical gamma curve with estimated parameters
   x.grid <- seq(0, max(magnitude, na.rm = TRUE), length.out = 1000)
   y.theoric <- gammaDensity(x.grid, params)
@@ -1197,9 +1199,8 @@ plotGammaFit <- function(x,
 #' theoretical mixture density curve.
 #'
 #' @param x A numeric vector containing the rainfall observations.
-#' @param params A named numeric vector with the mixture parameters:
-#'   \code{"w"} (weight), \code{"alpha1"}, \code{"beta1"}, \code{"alpha2"},
-#'   and \code{"beta2"}.
+#' @param fit A \code{HydroFit} object containing the estimated parameters using
+#' the complexFit function.
 #' @param thr A non-negative numeric value for the rainfall threshold.
 #'   Default is 0.1.
 #' @param legend Logical. If TRUE, legend will be displayed in the plot. Default
@@ -1227,11 +1228,11 @@ plotGammaFit <- function(x,
 #'
 #' @examples
 #' \dontrun{
-#' params <- c(w = 0.5, alpha1 = 2, beta1 = 5, alpha2 = 1, beta2 = 10)
-#' plotComplexGammaFit(rain_series, params, xlab = "Rainfall (mm)")
+#' fit <- complexFit(rain_series, thr = 0.3))
+#' plotComplexGammaFit(rain_series, fit, xlab = "Rainfall (mm)")
 #' }
 plotComplexGammaFit <- function(x,
-                                params,
+                                fit,
                                 thr = 0.1,
                                 legend = TRUE,
                                 ...) {
@@ -1245,6 +1246,12 @@ plotComplexGammaFit <- function(x,
   if (!is.logical(legend)) {
     stop("legend argument must be logical.")
   }
+  if (!inherits(fit, "HydroFit")) {
+    stop("The 'fit' argument must be a 'HydroFit' object.")
+  }
+
+  # Save the magnitude params
+  params <- fit@magnitude_params
 
   # Remove missing values
   x <- x[!is.na(x)]
@@ -1367,13 +1374,13 @@ plotComplexGammaFit <- function(x,
 #' deviations in the distribution's tail.
 #'
 #' @param x A numeric vector of daily precipitation observations.
-#' @param res A list containing the optimization results (from \code{simpleFit}
-#'   or \code{complexFit}), specifically requiring the \code{magnitude_params} element.
+#' @param fit A \code{HydroFit} object containing the estimated parameters using
+#' simpleFit or complexFit function.
 #' @param thr Numeric. The rainfall threshold used to define a "wet day".
 #'   Default is 0.1 mm.
 #'
 #' @details
-#' The function automatically detects whether the input results (\code{res})
+#' The function automatically detects whether the input results (\code{fit})
 #' correspond to a simple Gamma model (2 parameters) or a bimodal Gamma
 #' mixture (5 parameters) and invokes the corresponding CDF calculation
 #' (\code{gammaCDF} or \code{biModalCDF}).
@@ -1400,14 +1407,27 @@ plotComplexGammaFit <- function(x,
 #' }
 #'
 #' @export
-plotDiagnostic <- function(x, res, thr = 0.1) {
-  # 1. Prepare data (Wet days only)
+plotDiagnostic <- function(x, fit, thr = 0.1) {
+
+  # Input checks
+  if (!inherits(fit, "HydroFit")) {
+    stop("The 'fit' argument must be a 'HydroFit' object.")
+  }
+  if(!is.numeric(x)) {
+    stop("The 'x' argument must be a numeric vector.")
+  }
+
+  # Save original par settings and ensure they are restored on exit
+  old.par <- par(no.readonly = TRUE)
+  on.exit(par(old.par))
+
+  # Prepare data (Wet days only)
   mag <- sort(x[x > thr])
   n <- length(mag)
   prob_emp <- (1:n) / (n + 1)
 
-  # 2. Extract parameters and calculate theoretical CDF
-  params <- res$magnitude_params
+  # Extract parameters and calculate theoretical CDF
+  params <- fit@magnitude_params
 
   # Modular Logic: Choose the right CDF function based on parameter length
   if (length(params) == 2) {
@@ -1416,7 +1436,7 @@ plotDiagnostic <- function(x, res, thr = 0.1) {
     theo_cdf <- biModalCDF(mag, params)
   }
 
-  # 3. Setup Plotting Area
+  # Setup Plotting Area
   par(
     mfrow = c(1, 2),
     mar = c(4, 4, 2, 1),
@@ -1489,6 +1509,8 @@ plotDiagnostic <- function(x, res, thr = 0.1) {
     srt = 45,
     cex = 0.7
   )
+
+  return(invisible(NULL))
 }
 
 
@@ -1924,7 +1946,7 @@ compute_J_matrix <- function(opt_params, magnitudescal, t.grid) {
 #' automatically detects if the input is a single Gamma or a Mixture Gamma model.
 #'
 #' @param fit A \code{HydroFit} object containing the estimated parameters,
-#'   covariance matrix, and sample size.
+#'   covariance matrix, etc.
 #' @param p Numeric. The cumulative probability (0 < p < 1). For example,
 #'   \code{p = 0.99} corresponds to a 100-event return period. To obtain annual
 #'   or monthly return periods, use \code{\link{cumprob}} to calculate the

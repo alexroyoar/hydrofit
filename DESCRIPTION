@@ -1,6 +1,6 @@
 Package: hydrofit
 Type: Package
-Title: hydrofit: A set of statistical tools to fit probabilistic models to daily precipitation series
+Title: A set of statistical tools to fit probabilistic models to daily precipitation series
 Version: 0.1.0
 Authors@R: c(
     person(

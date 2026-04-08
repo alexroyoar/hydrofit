@@ -220,3 +220,36 @@ setMethod("show", "HydroFit", function(object) {
   }
   cat("\nConverged:", object@convergence, "\n")
 })
+
+
+#' Plot method for HydroFit objects
+#'
+#' @description
+#' Automatically selects between a simple Gamma plot or a Mixture Gamma plot
+#' based on the number of fitted parameters in the \code{HydroFit} object.
+#'
+#' @param x A \code{HydroFit} object.
+#' @param y A numeric vector containing the original rainfall observations
+#'   (required to plot the histogram).
+#' @param ... Additional graphical parameters passed to the underlying
+#'   plotting functions.
+#'
+#' @export
+setMethod("plot", signature(x = "HydroFit", y = "numeric"),
+          function(x, y, ...) {
+
+            # Count the number of parameters in the magnitude model to determine
+            # the plot type
+            n <- length(x@magnitude_params)
+
+            if (n == 2) {
+              # Simple Gamma
+              plotGammaFit(x = y, fit = x, ...)
+            } else if (n == 5) {
+              # Gamma mixture
+              plotComplexGammaFit(x = y, fit = x, ...)
+            } else {
+              stop("Unknown model type: magnitude_params must have 2 or 5 elements.")
+            }
+          }
+)
