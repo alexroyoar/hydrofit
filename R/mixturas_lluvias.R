@@ -838,6 +838,11 @@ fit_mcmc <- function(datos) {
 #'
 #' @export
 checkModels <- function(x, ...) {
+  
+  # Extract the threshold from the additional arguments, defaulting to 0.1 if not provided
+  args <- list(...)
+  thr <- if ("thr" %in% names(args)) args$thr else 0.1
+  
   # Fit both models
   fit_s <- simpleFit(x, ...)
   fit_c <- complexFit(x, ...)
@@ -849,7 +854,7 @@ checkModels <- function(x, ...) {
 
   # Calculate Pseudo-AIC
   # AIC = 2k + n * log(MSE)
-  n <- length(x[x > 0.1])
+  n <- length(x[x > thr])
   aics <- 2 * ks + n * fit_s$fitted_error
   aicc <- 2 * kc + n * fit_c$fitted_error
 
