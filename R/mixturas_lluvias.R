@@ -1659,6 +1659,8 @@ plotSpells <- function(spells) {
     cex = 0.8
   )
 
+  return(invisible(NULL))
+
 }
 
 
@@ -1883,6 +1885,8 @@ plotTransitionMatrix <- function(tmatrix) {
     cex = 1,
     col = "white"
   )
+
+  return(invisible(NULL))
 }
 
 #' Compute the Variability of the Score (J Matrix)
