@@ -27,8 +27,6 @@
 #' Parzen, E. (1962). On estimation of a probability density function and mode.
 #' \emph{The Annals of Mathematical Statistics}.
 #'
-#' @intern
-#'
 #' @examples
 #' set.seed(123)
 #' sample_data <- rnorm(50)
@@ -362,7 +360,6 @@ Jmatrix <- function(params, magnitudescal, t.grid) {
 #' (usually \code{Quantile}), which is standard for internal functions called
 #' by \code{numDeriv::grad}.
 #'
-#' @seealso \code{\link{
 getQuantile <- function(params, p) {
   if (length(params) == 2) {
     # Case: Single Gamma (shape, scale)

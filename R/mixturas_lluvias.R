@@ -10,7 +10,7 @@
 #' lengths (averages), and variances of dry and wet spells in a rainfall series
 #' using a discrete-time first-order Markov Chain.
 
-source("./R/HydroFit_class.R")
+# source("./R/HydroFit_class.R")
 
 #' Fit a Gamma-Bernoulli Mixture Model for Rainfall Data
 #'
@@ -692,8 +692,6 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' @references
 #' Parzen, E. (1962). On estimation of a probability density function and mode.
 #' \emph{The Annals of Mathematical Statistics}.
-#'
-#' @intern
 #'
 #' @examples
 #' set.seed(123)
@@ -2176,7 +2174,6 @@ cumprob <- function(rain_prob,
 #' (usually \code{Quantile}), which is standard for internal functions called
 #' by \code{numDeriv::grad}.
 #'
-#' @seealso \code{\link{
 getQuantile <- function(params, p) {
   if (length(params) == 2) {
     # Case: Single Gamma (shape, scale)
