@@ -24,6 +24,9 @@ source("./R/HydroFit_class.R")
 #' @param x A numeric vector representing daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold below
 #'   which observations are considered "no rain" (dry days). Default is 0.1.
+#' @param conf.method Character. Method for estimating the uncertainty of the 
+#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or 
+#' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
 #'
 #' @details
@@ -61,7 +64,7 @@ source("./R/HydroFit_class.R")
 #' fit <- simpleFit(rain_data, thr = 0.05)
 #' print(fit$magnitude_params)
 #' }
-simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
+simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  na.rm = TRUE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -69,6 +72,9 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
+  
+  # Select the method for confidence interval estimation
+  conf.method <- match.arg(conf.method)
 
   # Remove missing values
   if (na.rm) {
@@ -86,7 +92,7 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
 
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
-  t.grid <- seq(0.01, 0.5, length.out = 10)
+  t.grid <- seq(0.05, 5.0, length.out = 30)
 
   # Extract moments for initialization
   mu <- mean(magnitude)
@@ -114,6 +120,9 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
     t.grid = t.grid,
     phi_emp = phi_emp,
     fn = objectiveFun.simple,
+    method = "Nelder-Mead",
+    # method = "L-BFGS-B",
+    # lower = c(1e-3, 1e-3),    
     hessian = TRUE
   )
 
@@ -121,28 +130,35 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
   # beta (scale) must be multiplied back by the original mean
   final.shape <- fit$par[1]
   final.scale <- fit$par[2] * mu
-
-  # Compute the standard error of the parameters
-  serror <- standardError(
-    fit,
-    target.fun = objectiveFun.simple,
-    t.grid = t.grid,
-    phi_emp = phi_emp,
-    dat = magnitudescal
-  )
-  se <- NULL
-  vcov <- NULL
-
-  # Re-scale the standard error for the scale parameter and adjust the covariance matrix accordingly
-  if (!is.null(serror)) {
-    se <- c(serror[["se"]][1], serror[["se"]][2] * mu)
-
-    # Variance-covariance matrix of the parameters
-    vcov <- serror[["vcov"]]
-    vcov[1, 2] <- vcov[1, 2] * mu   # Cov(alpha, beta)
-    vcov[2, 1] <- vcov[2, 1] * mu   # Cov(beta, alpha)
-    vcov[2, 2] <- vcov[2, 2] * mu^2 # Var(beta)
-    colnames(vcov) <- rownames(vcov) <- c("shape", "scale")
+  
+  # Compute the uncertainty of the parameters using the selected method
+  if (conf.method == "bootstrap") {
+    serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
+    se <- serror$se
+    vcov <- serror$vcov
+  } else {
+    # Compute the standard error of the parameters
+    serror <- standardError(
+      model = fit,
+      target.fun = objectiveFun.simple,
+      t.grid = t.grid,
+      phi_emp = phi_emp,
+      dat = magnitudescal
+    )
+    se <- NULL
+    vcov <- NULL
+    
+    # Re-scale the standard error for the scale parameter and adjust the covariance matrix accordingly
+    if (!is.null(serror)) {
+      se <- c(serror[["se"]][1], serror[["se"]][2] * mu)
+      
+      # Variance-covariance matrix of the parameters
+      vcov <- serror[["vcov"]]
+      vcov[1, 2] <- vcov[1, 2] * mu   # Cov(alpha, beta)
+      vcov[2, 1] <- vcov[2, 1] * mu   # Cov(beta, alpha)
+      vcov[2, 2] <- vcov[2, 2] * mu^2 # Var(beta)
+      colnames(vcov) <- rownames(vcov) <- c("shape", "scale")
+    }
   }
 
   # Create the final object
@@ -172,6 +188,9 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
 #' @param x A numeric vector of daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold for
 #'   "no rain" (dry days). Default is 0.1.
+#' @param conf.method Character. Method for estimating the uncertainty of the 
+#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or 
+#' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
 #'
 #' @details
@@ -205,7 +224,7 @@ simpleFit <- function(x, thr = 0.1, na.rm = TRUE) {
 #' @seealso \code{\link{simpleFit}}, \code{\link{ecf}}
 #'
 #' @export
-complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
+complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), na.rm = TRUE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -213,6 +232,9 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
+  
+  # Select the method for confidence interval estimation
+  conf.method <- match.arg(conf.method)
 
   # Remove missing values
   if (na.rm) {
@@ -235,7 +257,7 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
 
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
-  t.grid <- seq(0.01, 0.5, length.out = 10)
+  t.grid <- seq(0.05, 5.0, length.out = 30)
 
   # Computation of ECF for multiple t values at once
   phi_emp <- ecf(magnitude.scal, t.grid)
@@ -263,6 +285,8 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     phi_emp = phi_emp,
     fn = objectiveFun.complex,
     method = "Nelder-Mead",
+    # method = "L-BFGS-B",     
+    # lower = c(1e-3, 1e-3),    
     hessian = TRUE
   )
 
@@ -275,40 +299,48 @@ complexFit <- function(x, thr = 0.1, na.rm = TRUE) {
     alpha2 = pars[4],
     beta2  = pars[5] * mu
   )
-
-  # Compute the uncertainty of the parameters
-  serror <- standardError(
-    model = fit,
-    target.fun = objectiveFun.complex,
-    t.grid = t.grid,
-    phi_emp = phi_emp
-  )
-
-  se <- NULL
-  vcov <- NULL
-
-  if (!is.null(serror)) {
-    # Standard Errors re-scaling
-    se <- serror[["se"]]
-    se[3] <- se[3] * mu
-    se[5] <- se[5] * mu
-    names(se) <- c("se_w", "se_alpha1", "se_beta1", "se_alpha2", "se_beta2")
-
-    # Variance-Covariance Matrix re-scaling
-    v <- serror[["vcov"]]
-
-    # Scale-related rows and columns
-    idx <- c(3, 5)
-
-    # Cross-covariances (Scale vs non-scale) -linear relationship-
-    v[idx, -idx] <- v[idx, -idx] * mu
-    v[-idx, idx] <- v[-idx, idx] * mu
-
-    # Variances and Covariance between scales (beta1 vs beta2)
-    v[idx, idx] <- v[idx, idx] * mu^2
-
-    vcov <- v
-    colnames(vcov) <- rownames(vcov) <- c("w", "alpha1", "beta1", "alpha2", "beta2")
+  
+  # Compute the uncertainty of the parameters using the selected method
+  if (conf.method == "bootstrap") {
+    serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
+    se <- serror$se
+    vcov <- serror$vcov
+  } else {
+    # Compute the uncertainty of the parameters
+    serror <- standardError(
+      model = fit,
+      target.fun = objectiveFun.complex,
+      t.grid = t.grid,
+      phi_emp = phi_emp,
+      dat = magnitudescal
+    )
+    
+    se <- NULL
+    vcov <- NULL
+    
+    if (!is.null(serror)) {
+      # Standard Errors re-scaling
+      se <- serror[["se"]]
+      se[3] <- se[3] * mu
+      se[5] <- se[5] * mu
+      names(se) <- c("se_w", "se_alpha1", "se_beta1", "se_alpha2", "se_beta2")
+      
+      # Variance-Covariance Matrix re-scaling
+      v <- serror[["vcov"]]
+      
+      # Scale-related rows and columns
+      idx <- c(3, 5)
+      
+      # Cross-covariances (Scale vs non-scale) -linear relationship-
+      v[idx, -idx] <- v[idx, -idx] * mu
+      v[-idx, idx] <- v[-idx, idx] * mu
+      
+      # Variances and Covariance between scales (beta1 vs beta2)
+      v[idx, idx] <- v[idx, idx] * mu^2
+      
+      vcov <- v
+      colnames(vcov) <- rownames(vcov) <- c("w", "alpha1", "beta1", "alpha2", "beta2")
+    }
   }
 
   # Create the final object
@@ -762,11 +794,11 @@ objectiveFun.simple <- function(params, t.grid, phi_emp) {
 #' @export
 objectiveFun.complex <- function(params, t.grid, phi_emp) {
   # Extract parameters
-  w      <- params[1]
+  w <- params[1]
   alpha1 <- params[2]
-  beta1  <- params[3]
+  beta1 <- params[3]
   alpha2 <- params[4]
-  beta2  <- params[5]
+  beta2 <- params[5]
 
   # Constraints: weight must be (0,1) and parameters must be strictly positive
   if (w <= 0 || w >= 1 ||
@@ -992,6 +1024,8 @@ l2_distance <- function(x, dens_fun, q = 0.995) {
 #' and optionally \code{hessian}.
 #' @param target.fun The objective function that was minimized. The first
 #' argument must be the parameter vector.
+#' @param dat The magnitude scaled data used in the fitting process.
+#' @param t.grid The grid of frequency values used in the ECF calculation.
 #' @param ... Additional arguments passed to \code{target.fun} (e.g., \code{t.grid},
 #' \code{phi_emp}).
 #'
@@ -1009,7 +1043,7 @@ l2_distance <- function(x, dens_fun, q = 0.995) {
 #'   \item \code{vcov}: The variance-covariance matrix.
 #' }
 #' Returns \code{NULL} if the Hessian is singular or non-invertible.
-standardError <- function(model, target.fun, ...) {
+standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
   # Obtain the Hessian matrix with stats::optim()
   H <- model$hessian
 
@@ -1022,13 +1056,28 @@ standardError <- function(model, target.fun, ...) {
     )
   }
 
-  # If we have a valid Hessian, calculate the variance-covariance matrix and SE
+  # # If we have a valid Hessian, calculate the variance-covariance matrix and SE
+  # res <- tryCatch({
+  #   v.cov <- solve(H)
+  #   se <- sqrt(diag(v.cov))
+  #   list(se = se, vcov = v.cov)
+  # }, error = function(e)
+  #   NULL) # If the Hessian is singular or cannot be inverted, return NULL
+  # If we have a valid Hessian, calculate SE using the sandwich estimator for robustness
   res <- tryCatch({
-    v.cov <- solve(H)
+    # Hessian inverted (curvature)
+    H.inv <- solve(H)
+    
+    # Calculate the J matrix (variability of individual gradients)
+    J <- Jmatrix(params = model$par, magnitudescal = dat, t.grid = t.grid)
+    
+    # Sandwich Estimator: Var = H^-1 %*% J %*% H^-1
+    v.cov <- H.inv %*% J %*% H.inv
+    
+    # Standard errors are the square root of the diagonal of the variance-covariance matrix
     se <- sqrt(diag(v.cov))
     list(se = se, vcov = v.cov)
-  }, error = function(e)
-    NULL) # If the Hessian is singular or cannot be inverted, return NULL
+  }, error = function(e) NULL)
 
   # Return the results
   return(res)
@@ -1912,8 +1961,8 @@ plotTransitionMatrix <- function(tmatrix) {
 #'
 #' @return A 2x2 variance-covariance matrix of the gradients (J).
 #' @keywords internal
-compute_J_matrix <- function(opt_params, magnitudescal, t.grid) {
-  # opt_params: optimal parameters (alpha, beta) from optim()
+Jmatrix <- function(params, magnitudescal, t.grid) {
+  # params: optimal parameters (alpha, beta) from optim()
   # magnitudescal: the vector of scaled rainfall magnitudes
   # t.grid: the frequencies used in the ECF
 
@@ -1925,12 +1974,18 @@ compute_J_matrix <- function(opt_params, magnitudescal, t.grid) {
   gradsl <- sapply(magnitudescal, function(xi) {
     # Compute the Empirical Characteristic Function for a single observation
     phi_i <- ecf(xi, t.grid)
-
+    
+    # Choose the appropriate objective function based on the type of fit
+    if (length(params) == 2)
+      func <- objectiveFun.simple
+    else
+      func <- objectiveFun.complex
+    
     # Calculate the gradient of the log-objective function for this specific observation
     # evaluated at the optimal parameter values.
     numDeriv::grad(
-      func = objectiveFun.simple,
-      x = opt_params,
+      func = func,
+      x = params,
       t.grid = t.grid,
       phi_emp = phi_i
     )
@@ -2152,4 +2207,99 @@ getQuantile <- function(params, p) {
                           extendInt = "yes")
     return(res$root)
   }
+}
+
+
+
+#' Compute Standard Errors via Non-Parametric Bootstrap
+#'
+#' @description
+#' Estimates the uncertainty of Gamma distribution parameters by repeatedly 
+#' resampling the input data with replacement. This method provides a robust 
+#' alternative to Hessian-based standard errors, especially when the objective 
+#' function surface is non-quadratic or numerically unstable.
+#'
+#' @param magnitude A numeric vector of observed values above the threshold.
+#' @param n.iter Integer. The number of bootstrap resamples to perform. Default is 100.
+#' @param t.grid A numeric vector of frequency values for the Empirical Characteristic Function.
+#' @param alpha_0 Numeric. Initial guess for the shape parameter (alpha).
+#' @param beta_0 Numeric. Initial guess for the scale parameter (beta).
+#' @param model The fitted model object (from optim) to determine the case (simple or complex).
+#' @details
+#' For each iteration, the function:
+#' 1. Generates a bootstrap sample of the same size as the original data.
+#' 2. Re-scales the sample by its mean for stability during ECF optimization.
+#' 3. Re-estimates the shape and scale parameters.
+#' 4. Back-transforms the scale parameter to the original units.
+#'
+#' @return A list containing:
+#' \itemize{
+#'   \item \code{se}: A numeric vector of standard errors for shape and scale.
+#'   \item \code{vcov}: The variance-covariance matrix derived from the bootstrap distribution.
+#' }
+bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
+  
+  # Determine if we are in the Simple (2 params) or Complex (5 params) case
+  n_params <- length(model$par)
+  
+  if (n_params == 2) {
+    c.names <- c("shape", "scale")
+    fn <- objectiveFun.simple
+  } else if (n_params == 5) {
+    c.names <- c("w", "alpha1", "beta1", "alpha2", "beta2")
+    fn <- objectiveFun.complex
+  } else {
+    stop("Model must have 2 or 5 parameters.")
+  }
+  
+  # Initialize storage matrix
+  boot_params <- matrix(NA, nrow = n.iter, ncol = n_params)
+  colnames(boot_params) <- c.names
+  
+  for (i in 1:n.iter) {
+    # 1. Resample with replacement
+    sample_i <- sample(magnitude, size = length(magnitude), replace = TRUE)
+    mu_i <- mean(sample_i)
+    scaled_i <- sample_i / mu_i
+    
+    # 2. Re-compute ECF for this sample
+    phi_emp_i <- ecf(scaled_i, t.grid)
+    
+    # 3. Optimize using the global optimal parameters as starting points
+    fit_i <- tryCatch({
+      stats::optim(
+        par = model$par, # We use the already fitted parameters as start
+        fn = fn,
+        t.grid = t.grid,
+        phi_emp = phi_emp_i
+      )
+    }, error = function(e) list(par = rep(NA, n_params)))
+    
+    # 4. Save and Back-transform parameters
+    # Note: Only 'beta' parameters need to be multiplied by mu_i
+    if (n_params == 2) {
+      boot_params[i, 1] <- fit_i$par[1]          # alpha (shape)
+      boot_params[i, 2] <- fit_i$par[2] * mu_i   # beta (scale)
+    } else {
+      boot_params[i, 1] <- fit_i$par[1]          # w (weight)
+      boot_params[i, 2] <- fit_i$par[2]          # alpha1
+      boot_params[i, 3] <- fit_i$par[3] * mu_i   # beta1
+      boot_params[i, 4] <- fit_i$par[4]          # alpha2
+      boot_params[i, 5] <- fit_i$par[5] * mu_i   # beta2
+    }
+  }
+  
+  # Clean failed iterations
+  boot_params <- boot_params[complete.cases(boot_params), ]
+  
+  # Check if we have enough successful iterations
+  if (nrow(boot_params) < n.iter * 0.5) {
+    warning("High failure rate in bootstrap iterations. Standard errors might be unreliable.")
+  }
+  
+  # Calculate SE (Standard Deviation) and VCOV (Covariance matrix)
+  se <- apply(boot_params, 2, sd)
+  vcov_mat <- cov(boot_params)
+  
+  return(list(se = se, vcov = vcov_mat))
 }
