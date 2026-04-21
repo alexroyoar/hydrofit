@@ -130,9 +130,6 @@ setClass(
 #'
 #' @return No return value. The function prints a summary to the console
 #' as a side effect.
-#'
-#' @docType methods
-#' @aliases show,Quantile
 #' @export
 setMethod("show", "HydroQuantile", function(object) {
   cat("========================================\n")
@@ -160,8 +157,6 @@ setMethod("show", "HydroQuantile", function(object) {
 #' @return No return value. The function prints a summary to the console
 #' as a side effect.
 #'
-#' @docType methods
-#' @aliases show,JointSpells-method
 #' @export
 setMethod("show", "JointSpells", function(object) {
   cat("========================================\n")
@@ -239,7 +234,7 @@ setMethod("show", "Spells", function(object) {
   cat("----------------------------------------\n")
   cat("Theoretical Spell Properties (days):\n\n")
 
-  # Creamos una tabla pequeña para comparar medias y varianzas
+  # Table of means, variances, and standard deviations
   stable <- data.frame(
     Mean = object@averages,
     Variance = object@variances,
@@ -250,7 +245,7 @@ setMethod("show", "Spells", function(object) {
   print(round(stable, 3))
 
   cat("----------------------------------------\n")
-  # Información adicional útil
+  # useful information
   p01 <- object@transitions[1, 2]
   p11 <- object@transitions[2, 2]
   cat("Prob. start raining (p01):", round(p01, 3), "\n")
