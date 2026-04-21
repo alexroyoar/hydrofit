@@ -38,11 +38,11 @@
 ecf <- function(data, t) {
   # t * x matrix
   args <- outer(t, data)
-  
+
   # Mean of cosins + i * mean of sins
   phi_re <- rowMeans(cos(args))
   phi_im <- rowMeans(sin(args))
-  
+
   # Return the complex ECF values
   return(phi_re + 1i * phi_im)
 }
@@ -88,17 +88,17 @@ objectiveFun.simple <- function(params, t.grid, phi_emp) {
   # Extract parameters
   alpha <- params[1]
   beta <- params[2]
-  
+
   # Enforce positivity
   if (alpha <= 0 || beta <= 0)
     return(1e10)
-  
+
   # Theoretical CF
   phi_teo <- (1 - 1i * t.grid * beta)^(-alpha)
-  
+
   # Mean Squared Error (MSE)
   mse <- mean(Mod(phi_emp - phi_teo)^2)
-  
+
   # Log-transformation to stabilize the Hessian (curvature)
   # Adding a tiny constant to avoid log(0)
   return(log(mse + 1e-10))
@@ -123,7 +123,6 @@ objectiveFun.simple <- function(params, t.grid, phi_emp) {
 #'
 #' @return A single numeric value representing the log of the Mean Squared Error (MSE).
 #'
-#' @export
 objectiveFun.complex <- function(params, t.grid, phi_emp) {
   # Extract parameters
   w <- params[1]
@@ -131,23 +130,23 @@ objectiveFun.complex <- function(params, t.grid, phi_emp) {
   beta1 <- params[3]
   alpha2 <- params[4]
   beta2 <- params[5]
-  
+
   # Constraints: weight must be (0,1) and parameters must be strictly positive
   if (w <= 0 || w >= 1 ||
       alpha1 <= 0 || beta1 <= 0 ||
       alpha2 <= 0 || beta2 <= 0) {
     return(1e10)
   }
-  
+
   # Theoretical CF: Weighted mixture of two Gamma distributions
   phi_teo <- w * (1 - 1i * t.grid * beta1)^(-alpha1) +
     (1 - w) * (1 - 1i * t.grid * beta2)^(-alpha2)
-  
+
   # Mean Squared Error (MSE) calculation in the complex plane.
   # Using mean() instead of sum() ensures the objective value is independent
   # of the number of points in t.grid.
   mse <- mean(Mod(phi_emp - phi_teo)^2)
-  
+
   # The log transformation "stretches" the objective surface near the minimum.
   # This prevents a "flat" surface, providing a non-zero curvature (Hessian),
   # which is essential for calculating realistic Standard Errors.
@@ -233,7 +232,7 @@ biModalCDF <- function(x, par) {
 standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
   # Obtain the Hessian matrix with stats::optim()
   H <- model$hessian
-  
+
   # If it fails, try again with numDeriv (more precise)
   if (is.null(H)) {
     H <- tryCatch(
@@ -242,7 +241,7 @@ standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
         NULL
     )
   }
-  
+
   # # If we have a valid Hessian, calculate the variance-covariance matrix and SE
   # res <- tryCatch({
   #   v.cov <- solve(H)
@@ -254,18 +253,18 @@ standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
   res <- tryCatch({
     # Hessian inverted (curvature)
     H.inv <- solve(H)
-    
+
     # Calculate the J matrix (variability of individual gradients)
     J <- Jmatrix(params = model$par, magnitudescal = dat, t.grid = t.grid)
-    
+
     # Sandwich Estimator: Var = H^-1 %*% J %*% H^-1
     v.cov <- H.inv %*% J %*% H.inv
-    
+
     # Standard errors are the square root of the diagonal of the variance-covariance matrix
     se <- sqrt(diag(v.cov))
     list(se = se, vcov = v.cov)
   }, error = function(e) NULL)
-  
+
   # Return the results
   return(res)
 }
@@ -293,22 +292,22 @@ Jmatrix <- function(params, magnitudescal, t.grid) {
   # params: optimal parameters (alpha, beta) from optim()
   # magnitudescal: the vector of scaled rainfall magnitudes
   # t.grid: the frequencies used in the ECF
-  
+
   n <- length(magnitudescal)
-  
+
   # Use sapply to iterate over each observation.
   # For each x_i, we compute the individual ECF and then its gradient.
   # The result 'grads_list' will be a 2 x N_mag matrix.
   gradsl <- sapply(magnitudescal, function(xi) {
     # Compute the Empirical Characteristic Function for a single observation
     phi_i <- ecf(xi, t.grid)
-    
+
     # Choose the appropriate objective function based on the type of fit
     if (length(params) == 2)
       func <- objectiveFun.simple
     else
       func <- objectiveFun.complex
-    
+
     # Calculate the gradient of the log-objective function for this specific observation
     # evaluated at the optimal parameter values.
     numDeriv::grad(
@@ -318,14 +317,14 @@ Jmatrix <- function(params, magnitudescal, t.grid) {
       phi_emp = phi_i
     )
   })
-  
+
   # Transpose to get an N_mag x 2 matrix (rows = observations, cols = parameters)
   grads <- t(gradsl)
-  
+
   # Compute J as the average of the outer products of the individual gradients:
   # J = (1/n) * sum( grad_i %*% grad_i^T ) which is equivalent to (G^T %*% G) / n
   J <- (t(grads) %*% grads) / n
-  
+
   return(J)
 }
 
@@ -371,7 +370,7 @@ getQuantile <- function(params, p) {
     b1 <- params[3]
     a2 <- params[4]
     b2 <- params[5]
-    
+
     # Objective function for root finding: Mixed CDF - p
     target <- function(x) {
       (
@@ -379,11 +378,11 @@ getQuantile <- function(params, p) {
           (1 - w) * stats::pgamma(x, shape = a2, scale = b2)
       ) - p
     }
-    
+
     # Search range: from 0 to a very high percentile of the dominant component
     upper.bound <- max(stats::qgamma(0.9999, a1, b1),
                        stats::qgamma(0.9999, a2, b2))
-    
+
     res <- stats::uniroot(target,
                           lower = 0,
                           upper = upper.bound,
@@ -397,9 +396,9 @@ getQuantile <- function(params, p) {
 #' Compute Standard Errors via Non-Parametric Bootstrap
 #'
 #' @description
-#' Estimates the uncertainty of Gamma distribution parameters by repeatedly 
-#' resampling the input data with replacement. This method provides a robust 
-#' alternative to Hessian-based standard errors, especially when the objective 
+#' Estimates the uncertainty of Gamma distribution parameters by repeatedly
+#' resampling the input data with replacement. This method provides a robust
+#' alternative to Hessian-based standard errors, especially when the objective
 #' function surface is non-quadratic or numerically unstable.
 #'
 #' @param magnitude A numeric vector of observed values above the threshold.
@@ -421,10 +420,10 @@ getQuantile <- function(params, p) {
 #'   \item \code{vcov}: The variance-covariance matrix derived from the bootstrap distribution.
 #' }
 bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
-  
+
   # Determine if we are in the Simple (2 params) or Complex (5 params) case
   n.par <- length(model$par)
-  
+
   if (n.par == 2) {
     c.names <- c("shape", "scale")
     fn <- objectiveFun.simple
@@ -434,20 +433,20 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
   } else {
     stop("Model must have 2 or 5 parameters.")
   }
-  
+
   # Initialize storage matrix
   bpars <- matrix(NA, nrow = n.iter, ncol = n.par)
   colnames(bpars) <- c.names
-  
+
   for (i in 1:n.iter) {
     # Resample with replacement
     sample_i <- sample(magnitude, size = length(magnitude), replace = TRUE)
     mu_i <- mean(sample_i)
     scaled_i <- sample_i / mu_i
-    
+
     # Re-compute ECF for this sample
     phi_emp_i <- ecf(scaled_i, t.grid)
-    
+
     # Optimize using the global optimal parameters as starting points
     fit_i <- tryCatch({
       stats::optim(
@@ -457,7 +456,7 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
         phi_emp = phi_emp_i
       )
     }, error = function(e) list(par = rep(NA, n.par)))
-    
+
     # Save and Back-transform parameters
     # Note: Only 'beta' parameters need to be multiplied by mu_i
     if (n.par == 2) {
@@ -471,18 +470,18 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
       bpars[i, 5] <- fit_i$par[5] * mu_i   # beta2
     }
   }
-  
+
   # Clean failed iterations
   bpars <- bpars[complete.cases(bpars), ]
-  
+
   # Check if we have enough successful iterations
   if (nrow(bpars) < n.iter * 0.5) {
     warning("High failure rate in bootstrap iterations. Standard errors might be unreliable.")
   }
-  
+
   # Calculate SE (Standard Deviation) and VCOV (Covariance matrix)
   se <- apply(bpars, 2, sd)
   vcov_mat <- cov(bpars)
-  
+
   return(list(se = se, vcov = vcov_mat))
 }

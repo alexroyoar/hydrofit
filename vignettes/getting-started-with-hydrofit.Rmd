@@ -1,0 +1,424 @@
+---
+title: "Getting Started with hydrofit"
+output: 
+  rmarkdown::html_document:
+    theme:
+      version: 5
+      bootswatch: minty 
+    highlight: pygments
+    toc: true
+    toc_float:
+      collapsed: true
+    df_print: paged
+    code_folding: show  
+    number_sections: true
+vignette: >
+  %\VignetteIndexEntry{Getting Started with hydrofit}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<style>
+.title {
+  text-align: center;
+  color: #2c3e50;
+  font-weight: 800;
+  margin-top: 50px;
+  margin-bottom: 20px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+pre {
+  border-radius: 10px !important;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+  border: 1px solid #e1e1e1 !important;
+}
+
+h1, h2 {
+  color: #1a5a96;
+  border-bottom: 1px solid #eee;
+  padding-bottom: 10px;
+}
+
+img {
+  display: block;
+  margin: auto;
+  border-radius: 8px;
+  box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+  max-width: 90%;
+}
+
+.btn-default {
+  background-color: #2c3e50 !important;
+  color: white !important;
+  border-color: #1a252f !important;
+  transition: all 0.3s ease;
+}
+
+.btn-default:hover {
+  background-color: #1a5a96 !important;
+  border-color: #1a5a96 !important;
+}
+
+.list-group-item.active, 
+.list-group-item.active:focus, 
+.list-group-item.active:hover {
+  background-color: #d1e7ff !important;
+  color: #1a5a96 !important;           
+  border-color: #b8daff !important;
+}
+
+#TOC li a:hover {
+  color: #1a5a96 !important;
+  background-color: #f0f7ff;
+}
+
+.btn-default {
+  background-color: #2c3e50 !important;
+  color: white !important;
+  border-color: #1a252f !important;
+  border-radius: 6px !important; 
+  padding: 4px 12px !important;
+  margin: 5px !important;        
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2) !important;  */
+  outline: none !important;      
+  position: relative;           
+  z-index: 10;
+}
+
+.btn-default:hover {
+  background-color: #1a5a96 !important;
+  border-color: #1a5a96 !important;
+  transform: translateY(-1px);   
+}
+
+.code-folding-btn {
+  margin-bottom: 8px !important;
+  display: block;
+  float: right;                  
+}
+
+pre {
+  margin-top: 15px !important;   
+  border-radius: 10px !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
+  border: 1px solid #e1e1e1 !important;
+  overflow: visible !important; 
+}
+</style>
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7.3, 
+  fig.height = 4.8,
+  fig.align = "center"
+)
+```
+
+```{r setup}
+library(hydrofit)
+```
+
+
+# Magnitude Adjustment 
+
+First of all, we need to create or load daily precipitation data. For this example, 
+we will create a synthetic tuple of 30 years of data. 
+
+```{r}
+set.seed(123) # for reproducibility
+# First series: simple Gamma distribution for the first 1050 days, then zeros
+serie <- c(rgamma(1050, 2, 0.5))
+serie <- c(serie, rep(0, 9950))
+
+# Second series: mixture of two Gamma distributions for the first 2200 days, then zeros
+serie2 <- c(rgamma(2100, 3.5, 0.9), rgamma(100, 32, 1.2))
+serie2 <- c(serie2, rep(0, 8800))
+
+# Combine into a data frame
+xdat <- data.frame(
+  date = seq.Date(from = as.Date("1980-01-01"), by = "day", length.out = length(serie)),
+  x = serie,
+  y = serie2
+)
+```
+
+Now we can fit a *HydroFit* model to the data. In this case, we will fit a simple 
+Gamma model to the first series and a Mixture Gamma model to the second series.
+
+```{r}
+# Fit a simple Gamma model to the first series
+s.fit <- simpleFit(xdat$x)
+s.fit
+```
+
+As we can see from the output, the model converged and we have estimates for the 
+shape and scale parameters of the Gamma distribution. Now let's fit a mixture Gamma 
+model to the second series.
+
+```{r}
+# Fit a mixture Gamma model to the second series
+c.fit <- complexFit(xdat$y)
+c.fit
+```
+The output shows that the mixture model also converged and we have estimates for 
+the weight of the first component and the parameters of both Gamma distributions. 
+
+Finally, we can visualize the fits by plotting the original data along with the 
+fitted density curves by using the plot method for HydroFit objects or the *plotGammaFit* 
+and *plotComplexGammaFit* functions directly.
+
+```{r}
+par(mfrow = c(1, 2)) # set up the plotting area for two plots
+# Plot the simple Gamma fit
+plot(s.fit, xdat$x, main = "Simple Gamma Fit", legend = F)
+# Plot the mixture Gamma fit
+plot(c.fit, xdat$y, main = "Mixture")
+```
+
+We can use the plots to visually assess how well the fitted models capture the 
+distribution of the magnitudes in the original data. The left plot shows the fit 
+of the simple Gamma model, while the right plot shows the fit of the mixture Gamma 
+model.
+
+We can also use the diagnostic plotting function to further evaluate the fits. This 
+will produce a series of diagnostic plots that can help us assess the goodness-of-fit 
+and identify any potential issues with the models.
+
+```{r}
+# Diagnostic plots for the simple Gamma fit
+plotDiagnostic(xdat$x, s.fit)
+```
+
+The first plot shows the CDF comparison ($F_X= P(X \leq x)$) between the empirical data and 
+the fitted model, while the second plot shows a PP plot to assess the fit. The perfect 
+fit would coincide with the bisectoral line in the PP plot. 
+
+```{r}
+# Diagnostic plots for the mixture of Gammas
+plotDiagnostic(xdat$y, c.fit)
+```
+
+The diagnostic plots for the mixture model show a similar comparison between the empirical 
+data and the fitted model. The CDF plot allows us to visually assess how well the fitted 
+model captures the distribution of the data, while the PP plot provides a more quantitative 
+assessment of the fit. In this case, we can see that mixture model provides a good 
+fit to the series, but still underestimates the probability of extreme events (the tail of 
+the distribution).
+
+## Model Comparison
+
+Finally, we can compare the two fitted models using the *checkModels* function, 
+which calculates a pseudo-AIC and the logarithm of the mean squared error based
+on the fitted models.
+
+```{r}
+# Compare the simple Gamma and mixture Gamma models
+hydrofit::checkModels(xdat$y, thr = 0.1)
+```
+
+The output shows the comparison between the two models. The simple Gamma model has 
+a lower pseudo-AIC and a lower log MSE compared to the mixture model, indicating 
+that it provides a better fit to the data. However, it's important to note that 
+the mixture model may still be more appropriate if we are particularly interested 
+in capturing extreme events, as it can better capture the tail of the distribution.
+
+---
+
+# Spells Analysis
+
+This package also allows us to analyze the spells of dry and wet days. We can use 
+the *simulateRain* function to create a realistic synthetic series of wet and dry 
+spells to demonstrate the functionality of the package.
+
+```{r}
+set.seed(123) # for reproducibility
+# Simulate two series of wet and dry spells
+xdat <- data.frame(
+  x = simulateRain(
+    n = 20000,
+    p01 = 0.15,
+    p11 = 0.53,
+    alpha = 0.625,
+    beta = 14.95
+  ),
+  y = simulateRain(
+    n = 20000,
+    p01 = 0.21,
+    p11 = 0.58,
+    alpha = 0.894,
+    beta = 18.05
+  ),
+  dates = seq.Date(
+    from = as.Date("1970-01-01"),
+    by = "day",
+    length.out = 20000
+  )
+)
+
+# Plot both series
+par(mfrow = c(2, 1), mar = c(3, 4, 2, 1)) # set up the plotting area for two plots
+plot(xdat$dates,
+     xdat$x,
+     type = "l",
+     main = "x",
+     ylab = "Precipitation (mm)")
+plot(xdat$dates,
+     xdat$y,
+     type = "l",
+     main = "y",
+     ylab = "Precipitation (mm)")
+```
+
+Now we can fit the spell model to both series and compare the results.
+
+```{r}
+# Fit the spell model to the first series
+fit.x <- analyzeSpells(xdat$x)
+fit.x
+```
+
+```{r}
+# Second series
+fit.y <- analyzeSpells(xdat$y)
+fit.y
+```
+
+The output shows, in the "transitions" slot the transition matrix for the Markov Chain, 
+which represents the estimated probabilities of transitioning between dry ($\pi_0$) 
+and wet ($\pi_1$) days.
+The rest of slots shows the average and the variance duration and the of each type 
+of spell (dry and wet), computed using a geometric  distribution. 
+
+Throughout the *plotTransitionMatrix* function, we can visualize the transition probabilities of the Markov Chain for a fitted series.
+
+```{r}
+# Plot the transition matrix of the second series
+plotTransitionMatrix(fit.y)
+```
+
+We can also visualize the spell model by plotting the results using the *plotSpells* function.
+```{r}
+# Plot the spell model fit for the first series
+plotSpells(fit.x)
+```
+
+The left plot shows the average durations of dry and wet spells for the first series. 
+The right plot shows the probabilty of a dry or a wet spell of a given duration, 
+which is computed using the geometric distribution with the estimated parameters.
+
+The package also allows us to analyze the relationship of the spell properties 
+between two series using *jointSpells* function, which computes a $4x4$ transition 
+matrix that represents the probabilities of transitioning between the four possible
+states (dry-dry, dry-wet, wet-dry, wet-wet). 
+The function returns also the *CPI* (Concordance Probability Index), which is a 
+normalized measure of the agreement between the relationship of the observed probabilty 
+($P_o$) of a storm occurrence between the two series compared with the expected 
+probability ($P_e$) if they were independent. The CPI ranges from -1 to 1, where a 
+value of 1 indicates perfect agreement, -1 a perfect disagreement and a value of 
+0 indicates that both series are completely independent ($P_o = P_e = P_x \times P_y$).
+
+```{r}
+# Analyze the joint spells between the two series
+j.fit <- jointSpells(xdat[, c("x", "y")])
+j.fit
+```
+
+As we can see, both series seem to be independent, as the CPI value is close to zero,
+which is consistent with the fact that both series were generated independently.
+
+We can use the *CPI* information not only to have a single measure of the spatial 
+coupling between the two series, but also to visualize the relationship between the 
+two series over time or by season. This is an example of how to visualize the 
+relationship between the two series over the years.
+```{r}
+# Add a year column to the data frame
+xdat$year <- as.numeric(format(xdat$dates, "%Y"))
+
+# Initialize a vector to store the CPI values for each year
+cpi <- numeric(length(unique(xdat$year)))
+
+# Loop to iterate by year
+for (i in seq_along(unique(xdat$year))) {
+  # Subset the data for the current year
+  yy <- xdat[xdat$year == unique(xdat$year)[i], c("x", "y")]
+  
+  # Analyze the joint spells for the current year
+  yfit <- jointSpells(yy)
+  
+  # Store the CPI value for the current year
+  cpi[i] <- yfit@cpi
+}
+
+# Plot the CPI values over the years
+par(
+  mar = c(4.5, 4.5, 3, 1.5),
+  mgp = c(2.8, 0.7, 0),
+  las = 1
+)
+plot(
+  unique(xdat$year),
+  cpi,
+  type = "b",
+  pch = 20,
+  xlab = "Year",
+  ylab = "CPI",
+  main = "Evolution of CPI by year",
+  col = "black",
+  lwd = 1.5,
+  cex = 1.2
+)
+grid()
+abline(h = 0, col = "black", lty = 2)
+```
+
+---
+
+# Extreme Values
+
+This package also allows us to estimate the return levels of extreme rainfall events using 
+the fitted models. We can use the *estimateQuantiles* function to estimate the quantiles 
+for a given return period at a 95% confidence level. To compute the CI, the function 
+uses the Delta Method to propagate the uncertainty of the estimated parameters.
+
+By default, rainfall magnitude models in **hydrofit** are fitted on an event basis 
+(daily scale). However, the `Quantile()` function is designed to report return periods 
+in chronologically meaningful units: **annual**, **monthly**, or **daily**.
+
+To ensure consistency, we recommend a two-step workflow:
+1. Use the `cumprob()` function to translate a return period (e.g., 100 years) into 
+   the appropriate cumulative probability ($p$). This function automatically 
+   accounts for the rainfall frequency ($\lambda$) using a Poisson process 
+   approximation.
+2. Pass this probability to the `Quantile()` function, specifying the same time 
+   `scale`. This ensures that the uncertainty propagation via the Delta Method 
+   and the reported return period in the output are perfectly synchronized.
+
+For example, to estimate the return level for a 100-year return period, we can do 
+the following:
+```{r}
+# Calculate the cumulative probability for a 100-year return period
+fit1 <- complexFit(xdat$x)
+fit2 <- complexFit(xdat$y)
+px <- cumprob(rain_prob = fit1@rain_prob, rp = 100)
+py <- cumprob(rain_prob = fit2@rain_prob, rp = 100)
+
+cat("Cumulative probability for 100-year return period (x): ", round(px, 5), "\n",
+    "Cumulative probability for 100-year return period (y): ", round(py, 5), "\n", 
+    sep = "")
+```
+
+Now we can use the calculated probabilities to estimate the quantiles for both series.
+```{r}
+# Estimate the quantiles for the first series
+Quantile(fit1, p = px)
+```
+
+```{r}
+# Estimate the quantiles for the second series
+Quantile(fit2, p = py)
+```
+

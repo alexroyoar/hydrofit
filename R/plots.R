@@ -58,15 +58,16 @@ plotGammaFit <- function(x,
   if (!inherits(fit, "HydroFit")) {
     stop("The 'fit' argument must be a 'HydroFit' object.")
   }
-  
+
   # Remove missing values
   x <- x[!is.na(x)]
-  
+
   # Filter magnitudes above the threshold
   magnitude <- x[x > thr & !is.na(x)]
-  
+
   # Margin adjustments
-  old.par <- par(no.readonly = TRUE)
+  # old.par <- par(no.readonly = TRUE)
+  old.par <- par(c("mar", "mgp", "las", "cex.lab"))
   on.exit(par(old.par))
   par(
     mar = c(4, 5, 2, 1),
@@ -74,17 +75,17 @@ plotGammaFit <- function(x,
     las = 1,
     cex.lab = 1.1
   )
-  
+
   # Capture additional arguments for plot if provided
   args <- list(...)
   plot_args <- args
-  
+
   # To avoid problems with multiple xlab
   plot_args$xlab <- NULL
-  
+
   # Plot basis
   h.calc <- hist(magnitude, breaks = 40, plot = FALSE)
-  
+
   # Pass the modified arguments to the plot function
   do.call(plot, c(
     list(
@@ -97,12 +98,12 @@ plotGammaFit <- function(x,
     ),
     plot_args
   ))
-  
+
   # If xlab is provided, we add it manually with mgp
   if (!is.null(args$xlab)) {
     title(xlab = args$xlab, mgp = c(2.2, 0.6, 0))
   }
-  
+
   # Grid for the background
   grid(
     nx = NULL,
@@ -110,7 +111,7 @@ plotGammaFit <- function(x,
     col = "lightgray",
     lty = "dotted"
   )
-  
+
   # Histogram for the observed data
   hist(
     magnitude,
@@ -120,26 +121,26 @@ plotGammaFit <- function(x,
     border = "black",
     add = TRUE
   )
-  
+
   # Axis and box
   axis(1)
   axis(2)
   box()
-  
+
   params <- fit@magnitude_params
-  
+
   # Theoretical gamma curve with estimated parameters
   x.grid <- seq(0, max(magnitude, na.rm = TRUE), length.out = 1000)
   y.theoric <- gammaDensity(x.grid, params)
   lines(x.grid, y.theoric, col = "red", lwd = 2.5)
-  
+
   if (legend) {
     # Expression for legend
     par_expressions <- as.expression(substitute(
       paste("Fitted model (", alpha, "=", a, ", ", beta, "=", b, ")"),
       list(a = round(params["shape"], 2), b = round(params["scale"], 2))
     ))
-    
+
     # Legend specifications
     legend(
       "topright",
@@ -156,7 +157,7 @@ plotGammaFit <- function(x,
     )
   }
   return(invisible(NULL))
-  
+
 }
 
 
@@ -218,36 +219,39 @@ plotComplexGammaFit <- function(x,
   if (!inherits(fit, "HydroFit")) {
     stop("The 'fit' argument must be a 'HydroFit' object.")
   }
-  
+
   # Save the magnitude params
   params <- fit@magnitude_params
-  
+
   # Remove missing values
   x <- x[!is.na(x)]
-  
+
   # Filter magnitudes above the threshold
   magnitude <- x[x > thr & !is.na(x)]
-  
+
   # Margin adjustments
   # old.par <- par(no.readonly = TRUE)
   # on.exit(par(old.par))
+  old.par <- par(c("mar", "mgp", "las", "cex.lab"))
+  on.exit(par(old.par))
+
   settings <- par(
     mar = c(4, 5, 2, 1),
     mgp = c(3, 0.6, 0),
     las = 1,
     cex.lab = 1.1
   )
-  
+
   # Capture additional arguments for plot if provided
   args <- list(...)
   plot_args <- args
-  
+
   # To avoid problems with multiple xlab
   plot_args$xlab <- NULL
-  
+
   # Plot basis
   h.calc <- hist(magnitude, breaks = 40, plot = FALSE)
-  
+
   # Pass the modified arguments to the plot function
   do.call(plot, c(
     list(
@@ -260,12 +264,12 @@ plotComplexGammaFit <- function(x,
     ),
     plot_args
   ))
-  
+
   # If xlab is provided, we add it manually with mgp
   if (!is.null(args$xlab)) {
     title(xlab = args$xlab, mgp = c(2.2, 0.6, 0))
   }
-  
+
   # Grid for the background
   grid(
     nx = NULL,
@@ -273,7 +277,7 @@ plotComplexGammaFit <- function(x,
     col = "lightgrey",
     lty = "dotted"
   )
-  
+
   # Histogram for the observed data
   hist(
     magnitude,
@@ -283,17 +287,17 @@ plotComplexGammaFit <- function(x,
     border = "black",
     add = TRUE
   )
-  
+
   # Axis and box
   axis(1)
   axis(2)
   box()
-  
+
   # Theoretical gamma curve with estimated parameters
   x.grid <- seq(0, max(magnitude, na.rm = TRUE), length.out = 1000)
   y.theoric <- biModalGamma(x.grid, params)
   lines(x.grid, y.theoric, col = "red", lwd = 2.5)
-  
+
   if (legend) {
     # Expression for legend
     leg_labels <- c(
@@ -310,7 +314,7 @@ plotComplexGammaFit <- function(x,
         list(a = round(params["alpha2"], 2), b = round(params["beta2"], 2))
       ))
     )
-    
+
     # Legend specifications
     legend(
       "topright",
@@ -326,7 +330,7 @@ plotComplexGammaFit <- function(x,
       seg.len = 1.5
     )
   }
-  
+
   return(invisible(NULL))
 }
 
@@ -377,7 +381,7 @@ plotComplexGammaFit <- function(x,
 #'
 #' @export
 plotDiagnostic <- function(x, fit, thr = 0.1) {
-  
+
   # Input checks
   if (!inherits(fit, "HydroFit")) {
     stop("The 'fit' argument must be a 'HydroFit' object.")
@@ -385,26 +389,26 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
   if(!is.numeric(x)) {
     stop("The 'x' argument must be a numeric vector.")
   }
-  
+
   # Save original par settings and ensure they are restored on exit
   old.par <- par(no.readonly = TRUE)
   on.exit(par(old.par))
-  
+
   # Prepare data (Wet days only)
   mag <- sort(x[x > thr])
   n <- length(mag)
   prob_emp <- (1:n) / (n + 1)
-  
+
   # Extract parameters and calculate theoretical CDF
   params <- fit@magnitude_params
-  
+
   # Modular Logic: Choose the right CDF function based on parameter length
   if (length(params) == 2) {
     theo_cdf <- gammaCDF(mag, params)
   } else {
     theo_cdf <- biModalCDF(mag, params)
   }
-  
+
   # Setup Plotting Area
   par(
     mfrow = c(1, 2),
@@ -412,7 +416,7 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
     mgp = c(2.5, 0.7, 0),
     las = 1
   )
-  
+
   # --- PANEL 1: CDF Comparison ---
   plot(
     mag,
@@ -425,7 +429,7 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
     main = "CDF Comparison",
     frame.plot = FALSE
   )
-  
+
   # Add grid BEFORE the lines so it stays in the background
   grid(
     nx = NA,
@@ -433,9 +437,9 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
     col = "lightgray",
     lty = "dotted"
   )
-  
+
   lines(mag, theo_cdf, col = "darkblue", lwd = 2.5)
-  
+
   legend(
     "bottomright",
     legend = c("Empirical", "Model (Theoretical)"),
@@ -445,7 +449,7 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
     cex = 0.8,
     inset = c(0.05, 0.05)
   )
-  
+
   # --- PANEL 2: P-P Plot (Probability-Probability) ---
   # Helps to see if the model deviates at certain probability ranges
   plot(
@@ -461,14 +465,14 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
     ylim = c(0, 1),
     frame.plot = FALSE
   )
-  
+
   grid(col = "lightgray", lty = "dotted")
   abline(0,
          1,
          col = "firebrick",
          lty = 2,
          lwd = 1.5)
-  
+
   # Add a small text indicating perfect fit line
   text(
     0.2,
@@ -478,7 +482,7 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
     srt = 45,
     cex = 0.7
   )
-  
+
   return(invisible(NULL))
 }
 
@@ -488,10 +492,10 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
 #' @description
 #' Generates a side-by-side visual diagnostic of dry and wet spells. The left panel
 #' displays the mean duration with error bars (standard deviation), and the right
-#' panel shows the theoretical probability of spell lengths based on a geometric distribution.
+#' panel shows the theoretical probability of spell lengths based on a geometric
+#' distribution.
 #'
-#' @param spells A list of class \code{POMA_spells} (or a list with components
-#'   \code{averages} and \code{variances}) containing the Markov chain results.
+#' @param spells An object of class \code{Spells} containing the Markov chain results.
 #'
 #' @details
 #' The function uses a "two-layer" plotting approach for the barplot to ensure the
@@ -511,14 +515,21 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
 #' @importFrom graphics barplot grid arrows text plot lines legend par box abline
 #' @export
 plotSpells <- function(spells) {
+
+  if (!inherits(spells, "Spells")) {
+    stop("The 'spells' argument must be an object of class 'Spells'.")
+  }
+
+  spells <- attributes(spells)
+
   # To avoid permanent modifications in par()
   old.par <- par(no.readonly = TRUE)
   on.exit(par(old.par))
-  
+
   # Compute SD and limits
   sdesv <- sqrt(spells$variances)
   upper_limit <- max(spells$averages + sdesv, na.rm = TRUE)
-  
+
   # Set up layout
   par(
     mfrow = c(1, 2),
@@ -527,9 +538,9 @@ plotSpells <- function(spells) {
     las = 1,
     cex.main = 0.95
   )
-  
+
   names(spells[["averages"]]) <- c("dry", "wet")
-  
+
   # Barplot -----
   # Creates the barplot structure
   bp <- barplot(
@@ -540,7 +551,7 @@ plotSpells <- function(spells) {
     ylab = "Days",
     ylim = c(0, upper_limit * 1.1)
   )
-  
+
   # Grid
   grid(
     nx = NA,
@@ -548,7 +559,7 @@ plotSpells <- function(spells) {
     col = "lightgray",
     lty = "dotted"
   )
-  
+
   # Plot the bars
   barplot(
     spells$averages,
@@ -557,10 +568,10 @@ plotSpells <- function(spells) {
     add = TRUE,
     axes = FALSE
   )
-  
+
   # Box outside the plot
   box()
-  
+
   # Error bars and labels
   arrows(
     bp,
@@ -577,20 +588,20 @@ plotSpells <- function(spells) {
        round(spells$averages, 1),
        cex = 1,
        font = 2)
-  
+
   # Lines plot------
   # Create a vector of days to be evaluated
   max.days <- round(max(spells$averages) * 3)
   days <- 1:max.days
-  
+
   # Probability of success (geometric dist.)
   p_d <- 1 / spells$averages["dry"]
   p_w <- 1 / spells$averages["wet"]
-  
+
   # Compute theoretical distributions
   dist_dry <- dgeom(days - 1, p_d)
   dist_wet <- dgeom(days - 1, p_w)
-  
+
   # Create the plot
   plot(
     days,
@@ -627,9 +638,9 @@ plotSpells <- function(spells) {
     inset = c(0.05, 0.08),
     cex = 0.8
   )
-  
+
   return(invisible(NULL))
-  
+
 }
 
 
@@ -641,8 +652,7 @@ plotSpells <- function(spells) {
 #' panel shows a directed graph (node-link diagram) representing the state flow
 #' and persistence.
 #'
-#' @param tmatrix A data.frame or matrix containing the transition probabilities.
-#'   It must include columns (or cells) for \code{To_Dry} and \code{To_Wet}.
+#' @param spells An object of class \code{Spells} containing the Markov chain results.
 #'
 #' @details
 #' This function splits the graphical device into two side-by-side panels.
@@ -665,30 +675,38 @@ plotSpells <- function(spells) {
 #' # Assuming 'res' is the output from your transition analysis
 #' plotTransitionMatrix(res$transitions)
 #' }
-plotTransitionMatrix <- function(tmatrix) {
+plotTransitionMatrix <- function(spells) {
+
+
+  if (!inherits(spells, "Spells")) {
+    stop("The 'spells' argument must be an object of class 'Spells'.")
+  }
+
+  tmatrix <- spells@transitions
+
   # Data Preparation
   m <- as.matrix(tmatrix[, c("To_Dry", "To_Wet")])
   p00 <- m[1, 1]
   p01 <- m[1, 2]
   p10 <- m[2, 1]
   p11 <- m[2, 2]
-  
+
   # Setup Layout for two panels
   old.par <- par(no.readonly = TRUE)
   on.exit(par(old.par))
-  
+
   # Global parameters for the dual plot
   par(mfrow = c(1, 2),
       las = 1,
       cex.main = 0.95)
-  
+
   # Heatmap --------
   # Setup color palette
   col_palette <- colorRampPalette(c("#f7fbff", "#084594"))(100)
-  
+
   # Specific margins for heatmap to fit the legend
   par(mar = c(5, 4, 4, 5))
-  
+
   image(
     1:2,
     1:2,
@@ -700,7 +718,7 @@ plotTransitionMatrix <- function(tmatrix) {
     ylab = "From State",
     main = "Transition Heatmap"
   )
-  
+
   abline(
     h = c(0.5, 1.5, 2.5),
     v = c(0.5, 1.5, 2.5),
@@ -720,7 +738,7 @@ plotTransitionMatrix <- function(tmatrix) {
     tick = FALSE,
     line = -0.5
   )
-  
+
   # Text labels for heatmap
   for (i in 1:2) {
     for (j in 1:2) {
@@ -736,11 +754,11 @@ plotTransitionMatrix <- function(tmatrix) {
     }
   }
   box(lwd = 1.2)
-  
+
   # Node Diagram ----------
   # Specific margins for the diagram (less space needed for axes)
   par(mar = c(1, 1, 4, 1))
-  
+
   plot(
     1,
     type = "n",
@@ -751,14 +769,14 @@ plotTransitionMatrix <- function(tmatrix) {
     ylab = "",
     main = "State Transition Diagram"
   )
-  
+
   # Coordinates and Radius
   xdry <- 2.5
   y_dry <- 5
   xwet <- 7.5
   y_wet <- 5
   rad <- 1.2
-  
+
   # Transitions: Dry -> Wet (Blue) and Wet -> Dry (Orange)
   arrows(
     xdry + 0.8,
@@ -776,7 +794,7 @@ plotTransitionMatrix <- function(tmatrix) {
     font = 2,
     cex = 0.8
   )
-  
+
   arrows(
     xwet - 0.8,
     y_wet - 0.5,
@@ -793,7 +811,7 @@ plotTransitionMatrix <- function(tmatrix) {
     font = 2,
     cex = 0.8
   )
-  
+
   # Self-loops (Persistence)
   symbols(
     xdry - 1.2,
@@ -808,7 +826,7 @@ plotTransitionMatrix <- function(tmatrix) {
        y_dry,
        labels = sprintf("p00=\n%.3f", p00),
        cex = 0.7)
-  
+
   symbols(
     xwet + 1.2,
     y_wet,
@@ -822,7 +840,7 @@ plotTransitionMatrix <- function(tmatrix) {
        y_wet,
        labels = sprintf("p11=\n%.3f", p11),
        cex = 0.7)
-  
+
   # Nodes (Drawn last for clean overlay)
   symbols(
     xdry,
@@ -835,7 +853,7 @@ plotTransitionMatrix <- function(tmatrix) {
     lwd = 2
   )
   text(xdry, y_dry, "DRY", font = 2, cex = 1)
-  
+
   symbols(
     xwet,
     y_wet,
@@ -854,6 +872,6 @@ plotTransitionMatrix <- function(tmatrix) {
     cex = 1,
     col = "white"
   )
-  
+
   return(invisible(NULL))
 }

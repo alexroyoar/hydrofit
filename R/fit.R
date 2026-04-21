@@ -4,22 +4,22 @@
 #' This function fits a mixture model to rainfall data by separating the
 #' occurrence of events (binary) from their magnitude (continuous). The
 #' magnitude is modeled using a Gamma distribution, with parameters estimated
-#' by minimizing the distance between the empirical and theoretical
+#' by minimizing the logarithm of the distance between the empirical and theoretical
 #' characteristic functions.
 #'
 #' @param x A numeric vector representing daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold below
 #'   which observations are considered "no rain" (dry days). Default is 0.1.
-#' @param conf.method Character. Method for estimating the uncertainty of the 
-#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or 
+#' @param conf.method Character. Method for estimating the uncertainty of the
+#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
 #' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
 #'
 #' @details
 #' The estimation process follows two steps:
-#' 1. **Occurrence:** The probability of rain (\code{p_rain}) is estimated as the
+#' 1. *Occurrence:* The probability of rain (\code{p_rain}) is estimated as the
 #'    proportion of values in \code{x} strictly greater than \code{thr}.
-#' 2. **Magnitude:** For values above the threshold, a Gamma distribution is
+#' 2. *Magnitude:* For values above the threshold, a Gamma distribution is
 #'    fitted. Initial parameters (\eqn{\alpha_0, \beta_0}) are calculated
 #'    using the Method of Moments. The final parameters are optimized using
 #'    the Nelder-Mead algorithm by minimizing the squared difference between
@@ -58,47 +58,47 @@ simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  n
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-  
+
   # Select the method for confidence interval estimation
   conf.method <- match.arg(conf.method)
-  
+
   # Remove missing values
   if (na.rm) {
     x <- x[!is.na(x)]
   }
-  
+
   # Mixture: Separation of occurrence (Bernoulli) and magnitude (Gamma)
   magnitude <- x[x > thr]
   n <- length(x)
   n.magnitude <- length(magnitude)
-  
+
   # Probability of rainfall occurrence (p) is estimated as the proportion
   # of non-zero (or above threshold) entries
   p_rain <- n.magnitude / n
-  
+
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
   t.grid <- seq(0.05, 5.0, length.out = 30)
-  
+
   # Extract moments for initialization
   mu <- mean(magnitude)
   sig2 <- var(magnitude)
   magnitudescal <- magnitude / mu
-  
+
   # Computation of ECF for multiple t values at once
   phi_emp <- ecf(magnitudescal, t.grid)
-  
+
   # Initial parameters for Gamma by Momentum Method
   # E[X] = alpha * beta, Var[X] = alpha * beta^2
   alpha_0 <- mu^2 / sig2
   beta_0 <- sig2 / mu
-  
+
   # Initial parameters for Gamma by Momentum Method (on scaled data)
   # For scaled data, mu is 1, so: alpha = 1/var, beta = var
   var.scaled <- var(magnitudescal)
   alpha_0 <- 1 / var.scaled
   beta_0 <- var.scaled
-  
+
   # Nelder-Mead optimization in the frequency domain using the squared distance
   # between the empirical and theoretical characteristic functions
   fit <- stats::optim(
@@ -108,15 +108,15 @@ simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  n
     fn = objectiveFun.simple,
     method = "Nelder-Mead",
     # method = "L-BFGS-B",
-    # lower = c(1e-3, 1e-3),    
+    # lower = c(1e-3, 1e-3),
     hessian = TRUE
   )
-  
+
   # alpha (shape) is scale-invariant
   # beta (scale) must be multiplied back by the original mean
   final.shape <- fit$par[1]
   final.scale <- fit$par[2] * mu
-  
+
   # Compute the uncertainty of the parameters using the selected method
   if (conf.method == "bootstrap") {
     serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
@@ -133,11 +133,11 @@ simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  n
     )
     se <- NULL
     vcov <- NULL
-    
+
     # Re-scale the standard error for the scale parameter and adjust the covariance matrix accordingly
     if (!is.null(serror)) {
       se <- c(serror[["se"]][1], serror[["se"]][2] * mu)
-      
+
       # Variance-covariance matrix of the parameters
       vcov <- serror[["vcov"]]
       vcov[1, 2] <- vcov[1, 2] * mu   # Cov(alpha, beta)
@@ -146,7 +146,7 @@ simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  n
       colnames(vcov) <- rownames(vcov) <- c("shape", "scale")
     }
   }
-  
+
   # Create the final object
   res <- new(
     "HydroFit",
@@ -157,10 +157,10 @@ simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  n
     fitted_error = fit$value,
     convergence = fit$convergence == 0
   )
-  
+
   # return the results
   return(res)
-  
+
 }
 
 
@@ -174,8 +174,8 @@ simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  n
 #' @param x A numeric vector of daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold for
 #'   "no rain" (dry days). Default is 0.1.
-#' @param conf.method Character. Method for estimating the uncertainty of the 
-#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or 
+#' @param conf.method Character. Method for estimating the uncertainty of the
+#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
 #' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
 #'
@@ -218,36 +218,36 @@ complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), n
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-  
+
   # Select the method for confidence interval estimation
   conf.method <- match.arg(conf.method)
-  
+
   # Remove missing values
   if (na.rm) {
     x <- x[!is.na(x)]
   }
-  
+
   # First Mixture: Separation of occurrence (Bernoulli) and magnitude (double Gamma)
   magnitude <- x[x > thr]
   n  <- length(x)
   n.magnitude <- length(magnitude)
-  
+
   # Extract moments for initialization
   mu  <- mean(magnitude)
   sig2 <- var(magnitude)
   magnitude.scal <- magnitude / mu
-  
+
   # Probability of rainfall occurrence (p) is estimated as the proportion
   # of non-zero (or above threshold) entries
   p_rain <- n.magnitude / n
-  
+
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
   t.grid <- seq(0.05, 5.0, length.out = 30)
-  
+
   # Computation of ECF for multiple t values at once
   phi_emp <- ecf(magnitude.scal, t.grid)
-  
+
   # Initial parameters for Gamma by Momentum Method for scaled params
   # E[X] = alpha * beta, Var[X] = alpha * beta^2
   # alpha_0 <- mu^2 / sig2
@@ -255,7 +255,7 @@ complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), n
   sig2.scal <- var(magnitude.scal)
   alpha_0 <- 1 / sig2.scal
   beta_0  <- sig2.scal
-  
+
   # Optimization
   fit <- stats::optim(
     par = c(
@@ -271,11 +271,11 @@ complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), n
     phi_emp = phi_emp,
     fn = objectiveFun.complex,
     method = "Nelder-Mead",
-    # method = "L-BFGS-B",     
-    # lower = c(1e-3, 1e-3),    
+    # method = "L-BFGS-B",
+    # lower = c(1e-3, 1e-3),
     hessian = TRUE
   )
-  
+
   # Transform back the scale parameter into the original scale
   pars <- fit$par
   params <- c(
@@ -285,7 +285,7 @@ complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), n
     alpha2 = pars[4],
     beta2  = pars[5] * mu
   )
-  
+
   # Compute the uncertainty of the parameters using the selected method
   if (conf.method == "bootstrap") {
     serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
@@ -300,35 +300,35 @@ complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), n
       phi_emp = phi_emp,
       dat = magnitudescal
     )
-    
+
     se <- NULL
     vcov <- NULL
-    
+
     if (!is.null(serror)) {
       # Standard Errors re-scaling
       se <- serror[["se"]]
       se[3] <- se[3] * mu
       se[5] <- se[5] * mu
       names(se) <- c("se_w", "se_alpha1", "se_beta1", "se_alpha2", "se_beta2")
-      
+
       # Variance-Covariance Matrix re-scaling
       v <- serror[["vcov"]]
-      
+
       # Scale-related rows and columns
       idx <- c(3, 5)
-      
+
       # Cross-covariances (Scale vs non-scale) -linear relationship-
       v[idx, -idx] <- v[idx, -idx] * mu
       v[-idx, idx] <- v[-idx, idx] * mu
-      
+
       # Variances and Covariance between scales (beta1 vs beta2)
       v[idx, idx] <- v[idx, idx] * mu^2
-      
+
       vcov <- v
       colnames(vcov) <- rownames(vcov) <- c("w", "alpha1", "beta1", "alpha2", "beta2")
     }
   }
-  
+
   # Create the final object
   res <- new(
     "HydroFit",
@@ -339,7 +339,7 @@ complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), n
     fitted_error = fit$value,
     convergence = fit$convergence == 0
   )
-  
+
   # return the results
   return(res)
 }

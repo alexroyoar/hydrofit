@@ -18,7 +18,7 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
   # Initialize the states vector
   states <- numeric(n)
   states[1] <- init
-  
+
   # Simulation of the ocurrence using a Markov Chain
   for (i in 2:n) {
     U <- runif(1)
@@ -36,15 +36,15 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
         0
     }
   }
-  
+
   # Simulation of the magnitude (only for days with states == 1)
   res <- numeric(n)
   n_wet_days <- sum(states)
-  
+
   if (n_wet_days > 0) {
     res[states == 1] <- rgamma(n_wet_days, shape = alpha, scale = beta)
   }
-  
+
   return(res)
 }
 
@@ -59,42 +59,45 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' automatically detects if the input is a single Gamma or a Mixture Gamma model.
 #'
 #' @param fit A \code{HydroFit} object containing the estimated parameters,
-#'   covariance matrix, etc.
-#' @param p Numeric. The cumulative probability (0 < p < 1). For example,
-#'   \code{p = 0.99} corresponds to a 100-event return period. To obtain annual
-#'   or monthly return periods, use \code{\link{cumprob}} to calculate the
-#'   appropriate \code{p}.
+#'    covariance matrix, and rainfall frequency.
+#' @param p Numeric. The cumulative probability (0 < p < 1). Use \code{\link{cumprob}}
+#'    to calculate the appropriate \code{p} for a specific return period.
+#' @param scale Character. The time scale for reporting the return period:
+#'    \code{"annual"} (default), \code{"monthly"}, or \code{"daily"}.
 #'
 #' @details
-#' The function calculates the return level (quantile) \eqn{x_p}. By default,
-#' the calculation is based on the daily event scale. If the user wishes to
-#' obtain return levels for annual or monthly scales, the \code{p} argument
-#' must be adjusted using the \code{\link{cumprob}} function, which accounts
-#' for the average rainfall frequency (\eqn{\lambda}).
+#' The function calculates the return level (quantile) \eqn{x_p}. While the
+#' underlying magnitude models are event-based, the reported \code{return_period}
+#' in the output is adjusted using the average rainfall frequency (\eqn{\lambda})
+#' and the chosen \code{scale} to ensure chronological consistency.
 #'
-#' For single Gamma models, it uses the analytical quantile function. For
-#' Mixture Gamma models, it numerically solves:
+#' For Mixture Gamma models, the quantile is found numerically by solving:
 #' \deqn{w \cdot F_1(x|\alpha_1, \beta_1) + (1-w) \cdot F_2(x|\alpha_2, \beta_2) - p = 0}
 #'
-#' Uncertainty is propagated via the Delta Method, which approximates the
-#' variance of the quantile estimate by projecting the parameter covariance
-#' matrix \eqn{\Sigma} through the gradient of the quantile function \eqn{g(\theta)}:
+#' Uncertainty is propagated via the Delta Method:
 #' \deqn{Var(x_p) \approx \nabla g^T \cdot \Sigma \cdot \nabla g}
+#' where \eqn{\nabla g} is the gradient of the quantile function.
 #'
-#' @return An S4 object of class \code{\link{HydroQuantile}} containing the
-#'   estimate, standard error, 95\% confidence interval, and model metadata.
+#' @return An S4 object of class \code{\link{HydroQuantile}} containing:
+#' \itemize{
+#'   \item \code{estimate}: The rainfall magnitude (return level).
+#'   \item \code{return_period}: The calculated RP in the selected scale.
+#'   \item \code{std_error}: Standard error via Delta Method.
+#'   \item \code{ci_95}: 95\% Confidence Interval.
+#' }
 #'
-#' @seealso \code{\link{HydroFit}}, \code{\link{HydroQuantile}}
+#' @seealso \code{\link{HydroFit}}, \code{\link{cumprob}}
 #'
 #' @examples
 #' \dontrun{
-#' # Assuming 'fit_obj' is a HydroFit object from complexFit()
-#' q_100 <- Quantile(fit_obj, p = 0.99)
-#' show(q_100)
+#' # Standard workflow for a 100-year return level:
+#' p_100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")
+#' q_100 <- Quantile(fit, p = p_100, scale = "annual")
+#' print(q_100)
 #' }
 #'
 #' @export
-Quantile <- function(fit, p = 0.95) {
+Quantile <- function(fit, p = 0.95, scale = c("annual", "monthly", "daily")) {
   # Input validation
   if (!inherits(fit, "HydroFit")) {
     stop("The 'fit' argument must be a 'HydroFit' object.")
@@ -102,31 +105,36 @@ Quantile <- function(fit, p = 0.95) {
   if (!is.numeric(p) || p <= 0 || p >= 1) {
     stop("The 'p' argument must be a numeric value between 0 and 1.")
   }
-  
+  # Read the scale argument entered by the user
+  scale <- match.arg(scale)
+  sc <- switch(scale, "annual" = 365.25, "monthly" = 365.25 / 12, "daily" = 1)
+
   # Quantile function for the Gamma distribution given the fitted parameters
   theta_hat <- fit@magnitude_params
   v.cov <- fit@vcov
   qq <- getQuantile(theta_hat, p = p)
+  lambda <- fit@rain_prob * sc
+  rp <- -1 / (lambda * log(p))
   npars <- length(theta_hat)
-  
+
   # Jacobian of the quantile function
   grad_q <- numDeriv::grad(func = getQuantile, x = theta_hat, p = p)
-  
+
   # Variance propagation using Delta Method
   varq <- t(grad_q) %*% v.cov %*% grad_q
   se_q <- sqrt(as.numeric(varq))
-  
+
   # Return the results
   res <- new(
     "HydroQuantile",
     probability = p,
-    return_period = 1 / (1 - p),
+    return_period = rp,
     estimate = qq,
     std_error = se_q,
     ci_95 = c(low = qq - 1.96 * se_q, high = qq + 1.96 * se_q),
     model_type = ifelse(npars == 5, "Mixture Gamma", "Single Gamma")
   )
-  
+
   return(res)
 }
 
@@ -135,44 +143,43 @@ Quantile <- function(fit, p = 0.95) {
 #'
 #' @description
 #' Facilitates the calculation of the cumulative probability argument (\code{p})
-#' required by the \code{\link{Quantile}} function. It allows users to easily
-#' translate annual or monthly return periods into the daily event scale used
-#' by the rainfall models.
+#' required by the \code{\link{Quantile}} function. It translates annual,
+#' monthly, or daily return periods into the event-based scale of the fitted
+#' rainfall models.
 #'
 #' @param rain_prob Numeric. The probability of a day being wet (0-1),
-#'   typically extracted from a \code{HydroFit} object (\code{fit@rain_prob}).
+#'    typically extracted from a \code{HydroFit} object (\code{fit@rain_prob}).
 #' @param rp Numeric. The return period value (e.g., 100).
 #' @param scale Character. The time scale of the return period:
-#'   \code{"annual"} (default) or \code{"monthly"}.
+#'    \code{"annual"} (default), \code{"monthly"}, or \code{"daily"}.
 #'
 #' @details
-#' Since the magnitude models (Single or Mixture Gamma) are fitted on a daily
-#' event basis, the \code{\link{Quantile}} function expects a probability \code{p}
-#' relative to those events. This function uses the Poisson approximation for
-#' extreme value processes to calculate that \code{p} based on the average
-#' number of wet days in the specified \code{scale}:
-#' \deqn{p = \exp(-1 / (rp \cdot \lambda))}
-#' where \eqn{\lambda} is the average number of rain events per year or month.
+#' As magnitude models (Single or Mixture Gamma) are fitted only on wet days,
+#' the \code{p} argument must account for the rainfall frequency (\eqn{\lambda}).
+#' This function uses the Poisson approximation for extreme value processes:
+#' \deqn{p = \exp(-1 / (rp \cdot \lambda_{scale}))}
+#' where \eqn{\lambda_{scale}} is the average number of rain events in the
+#' specified \code{scale}.
 #'
 #' @return A numeric value representing the cumulative probability \eqn{p},
-#'   ready to be used as an input for \code{\link{Quantile}}.
+#'    ready to be used as input for \code{\link{Quantile}}.
 #'
 #' @examples
 #' \dontrun{
-#' # Calculate the probability for a 100-year return period
+#' # Get the daily probability p for a 100-year return period
 #' p100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")
 #'
-#' # Use it to get the rainfall magnitude (Return Level)
-#' Quantile(fit, p = p100)
+#' # Get the daily probability p for a 50-month return period
+#' p50m <- cumprob(fit@rain_prob, rp = 50, scale = "monthly")
 #' }
 #'
 #' @export
 cumprob <- function(rain_prob,
                     rp = 100,
-                    scale = c("annual", "monthly")) {
+                    scale = c("annual", "monthly", "daily")) {
   # Match the scale argument to allow short versions (e.g., "ann")
   scale <- match.arg(scale)
-  
+
   # Input checks
   if (rain_prob <= 0 || rain_prob > 1) {
     stop("rain_prob must be between 0 and 1 (exclusive of 0).")
@@ -180,18 +187,18 @@ cumprob <- function(rain_prob,
   if (rp <= 0) {
     stop("rp must be a positive number.")
   }
-  
+
   # Define the multiplier based on the temporal scale
   # 365.25 days/year or approx 30.44 days/month
-  sc <- switch(scale, "annual"  = 365.25, "monthly" = 365.25 / 12)
-  
+  sc <- switch(scale, "annual"  = 365.25, "monthly" = 365.25 / 12, "daily" = 1)
+
   # Lambda calculation (average rain events per scale period)
   lambda <- rain_prob * sc
-  
+
   # p critic calculation based on the Poisson aproximation for puntual processes
   # of extreme events
   p <- exp(-1 / (rp * lambda))
-  
+
   return(p)
 }
 
@@ -218,31 +225,31 @@ checkModels <- function(x, ...) {
     args$thr
   else
     0.1
-  
+
   # Fit both models
   fit_s <- simpleFit(x, ...)
   fit_c <- complexFit(x, ...)
-  
+
   # Define number of parameters (k)
   # Simple: alpha, beta (k=2) | Complex: w, a1, b1, a2, b2 (k=5)
   ks <- 2
   kc <- 5
-  
+
   # Calculate Pseudo-AIC
   # AIC = 2k + n * log(MSE)
   n <- length(x[x > thr])
-  aics <- 2 * ks + n * fit_s$fitted_error
-  aicc <- 2 * kc + n * fit_c$fitted_error
-  
+  aics <- 2 * ks + n * fit_s@fitted_error
+  aicc <- 2 * kc + n * fit_c@fitted_error
+
   # Creates a dataframe to store the results
   results <- data.frame(
     Model = c("Simple Gamma", "Double Gamma Mixture"),
     Parameters = c(ks, kc),
-    Log_MSE = c(fit_s$fitted_error, fit_c$fitted_error),
+    Log_MSE = c(fit_s@fitted_error, fit_c@fitted_error),
     Pseudo_AIC = c(aics, aicc),
-    Converged = c(fit_s$convergence, fit_c$convergence)
+    Converged = c(fit_s@convergence, fit_c@convergence)
   )
-  
+
   # return the comparison
   return(results)
 }

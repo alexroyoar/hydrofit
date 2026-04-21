@@ -13,7 +13,7 @@ their standard errors, and confidence intervals derived via the Delta Method.
 \describe{
 \item{\code{probability}}{Numeric. The cumulative probability (p).}
 
-\item{\code{return_period}}{Numeric. The return period (1/(1-p)).}
+\item{\code{return_period}}{Numeric. The return period adjusted by frequency and scale.}
 
 \item{\code{estimate}}{Numeric. The point estimate of the quantile.}
 
@@ -21,6 +21,7 @@ their standard errors, and confidence intervals derived via the Delta Method.
 
 \item{\code{ci_95}}{Numeric vector. The 95% confidence interval (lower and upper bounds).}
 
-\item{\code{model_type}}{Character. Description of the model used (e.g., "Single" or "Mixture").}
+\item{\code{model_type}}{Character. Description of the model used (e.g., "Single" or
+"Mixture").}
 }}
 

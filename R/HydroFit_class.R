@@ -97,11 +97,12 @@ setClass(
 #' their standard errors, and confidence intervals derived via the Delta Method.
 #'
 #' @slot probability Numeric. The cumulative probability (p).
-#' @slot return_period Numeric. The return period (1/(1-p)).
+#' @slot return_period Numeric. The return period adjusted by frequency and scale.
 #' @slot estimate Numeric. The point estimate of the quantile.
 #' @slot std_error Numeric. The standard error of the estimate.
 #' @slot ci_95 Numeric vector. The 95% confidence interval (lower and upper bounds).
-#' @slot model_type Character. Description of the model used (e.g., "Single" or "Mixture").
+#' @slot model_type Character. Description of the model used (e.g., "Single" or
+#' "Mixture").
 #'
 #' @export
 setClass(
@@ -221,6 +222,41 @@ setMethod("show", "HydroFit", function(object) {
   cat("\nConverged:", object@convergence, "\n")
 })
 
+#' Display Method for Spells Objects
+#'
+#' Custom \code{show} method for objects of class \code{Spells}.
+#'
+#' @param object An object of class \code{Spells}.
+#' @export
+setMethod("show", "Spells", function(object) {
+  cat("\n========================================\n")
+  cat("       Rainfall Spells Analysis         \n")
+  cat("========================================\n")
+
+  cat("Transition Matrix:\n")
+  print(object@transitions)
+
+  cat("----------------------------------------\n")
+  cat("Theoretical Spell Properties (days):\n\n")
+
+  # Creamos una tabla pequeña para comparar medias y varianzas
+  stable <- data.frame(
+    Mean = object@averages,
+    Variance = object@variances,
+    Std.Dev = sqrt(object@variances)
+  )
+  rownames(stable) <- c("Dry Spell", "Wet Spell")
+
+  print(round(stable, 3))
+
+  cat("----------------------------------------\n")
+  # Información adicional útil
+  p01 <- object@transitions[1, 2]
+  p11 <- object@transitions[2, 2]
+  cat("Prob. start raining (p01):", round(p01, 3), "\n")
+  cat("Prob. continue raining (p11):", round(p11, 3), "\n")
+  cat("========================================\n\n")
+})
 
 #' Plot method for HydroFit objects
 #'
