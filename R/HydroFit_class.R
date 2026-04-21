@@ -104,7 +104,6 @@ setClass(
 #' @slot model_type Character. Description of the model used (e.g., "Single" or
 #' "Mixture").
 #'
-#' @export
 setClass(
   "HydroQuantile",
   contains = "HydroBase",
@@ -130,6 +129,7 @@ setClass(
 #'
 #' @return No return value. The function prints a summary to the console
 #' as a side effect.
+#'
 #' @export
 setMethod("show", "HydroQuantile", function(object) {
   cat("========================================\n")
@@ -195,7 +195,6 @@ setMethod("show", "JointSpells", function(object) {
 #'
 #' @return Invisibly returns \code{NULL}. Called automatically when printing
 #' a \code{HydroFit} object.
-#'
 #' @export
 setMethod("show", "HydroFit", function(object) {
   cat("HydroFit object\n")
@@ -252,6 +251,7 @@ setMethod("show", "Spells", function(object) {
   cat("Prob. continue raining (p11):", round(p11, 3), "\n")
   cat("========================================\n\n")
 })
+
 
 #' Plot method for HydroFit objects
 #'
