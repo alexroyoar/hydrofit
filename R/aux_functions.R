@@ -222,6 +222,8 @@ biModalCDF <- function(x, par) {
 #' inverting the Hessian (\eqn{H^{-1}}), which represents the Observed Fisher
 #' Information in a likelihood context.
 #'
+#' @import numDeriv
+#'
 #' @return A list with two components:
 #' \itemize{
 #'   \item \code{se}: Numeric vector of standard errors (square root of the
@@ -283,6 +285,8 @@ standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
 #' @param opt_params Numeric vector of length 2 (alpha, beta) from the optimization.
 #' @param magnitudescal Numeric vector of scaled rainfall magnitudes.
 #' @param t.grid Numeric vector of frequencies used for the ECF.
+#'
+#' @import numDeriv
 #'
 #' @details
 #' This function uses a functional programming approach (\code{sapply}) and

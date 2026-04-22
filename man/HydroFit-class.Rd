@@ -3,7 +3,6 @@
 \docType{class}
 \name{HydroFit-class}
 \alias{HydroFit-class}
-\alias{HydroFitClass}
 \title{HydroFit S4 Class Definition}
 \description{
 Defines an S4 class to store the results of a compound precipitation model

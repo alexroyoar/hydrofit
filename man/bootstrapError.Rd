@@ -9,11 +9,14 @@ bootstrapError(magnitude, n.iter = 100, t.grid, model)
 \arguments{
 \item{magnitude}{A numeric vector of observed values above the threshold.}
 
-\item{n.iter}{Integer. The number of bootstrap resamples to perform. Default is 100.}
+\item{n.iter}{Integer. The number of bootstrap resamples to perform. Default
+is 100.}
 
-\item{t.grid}{A numeric vector of frequency values for the Empirical Characteristic Function.}
+\item{t.grid}{A numeric vector of frequency values for the Empirical Characteristic
+Function.}
 
-\item{model}{The fitted model object (from optim) to determine the case (simple or complex).}
+\item{model}{The fitted model object (from optim) to determine the case (simple
+or complex).}
 
 \item{alpha_0}{Numeric. Initial guess for the shape parameter (alpha).}
 
@@ -23,7 +26,8 @@ bootstrapError(magnitude, n.iter = 100, t.grid, model)
 A list containing:
 \itemize{
   \item \code{se}: A numeric vector of standard errors for shape and scale.
-  \item \code{vcov}: The variance-covariance matrix derived from the bootstrap distribution.
+  \item \code{vcov}: The variance-covariance matrix derived from the bootstrap
+  distribution.
 }
 }
 \description{

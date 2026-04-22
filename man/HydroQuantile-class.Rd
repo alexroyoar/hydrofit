@@ -11,17 +11,16 @@ their standard errors, and confidence intervals derived via the Delta Method.
 \section{Slots}{
 
 \describe{
-\item{\code{probability}}{Numeric. The cumulative probability (p).}
+\item{\code{probability}}{\code{numeric}. The cumulative probability (p).}
 
-\item{\code{return_period}}{Numeric. The return period adjusted by frequency and scale.}
+\item{\code{return_period}}{\code{numeric}. The return period adjusted by frequency and scale.}
 
-\item{\code{estimate}}{Numeric. The point estimate of the quantile.}
+\item{\code{estimate}}{\code{numeric}. The point estimate of the quantile.}
 
-\item{\code{std_error}}{Numeric. The standard error of the estimate.}
+\item{\code{std_error}}{\code{numeric}. The standard error of the estimate.}
 
-\item{\code{ci_95}}{Numeric vector. The 95% confidence interval (lower and upper bounds).}
+\item{\code{ci_95}}{\code{numeric}. The 95% confidence interval (lower and upper bounds).}
 
-\item{\code{model_type}}{Character. Description of the model used (e.g., "Single" or
-"Mixture").}
+\item{\code{model_type}}{\code{character}. Description of the model used (e.g., "Single" or "Mixture").}
 }}
 

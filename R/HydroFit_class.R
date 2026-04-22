@@ -32,7 +32,7 @@ setClass("HydroBase", slots = c(n = "numeric"))
 #'
 #' @seealso \code{\link{complexFit}}
 #'
-HydroFitClass <- setClass(
+setClass(
   "HydroFit",
   slots = c(
     rain_prob = "numeric",
@@ -96,13 +96,12 @@ setClass(
 #' A formal class to store estimated rainfall quantiles (return levels),
 #' their standard errors, and confidence intervals derived via the Delta Method.
 #'
-#' @slot probability Numeric. The cumulative probability (p).
-#' @slot return_period Numeric. The return period adjusted by frequency and scale.
-#' @slot estimate Numeric. The point estimate of the quantile.
-#' @slot std_error Numeric. The standard error of the estimate.
-#' @slot ci_95 Numeric vector. The 95% confidence interval (lower and upper bounds).
-#' @slot model_type Character. Description of the model used (e.g., "Single" or
-#' "Mixture").
+#' @slot probability \code{numeric}. The cumulative probability (p).
+#' @slot return_period \code{numeric}. The return period adjusted by frequency and scale.
+#' @slot estimate \code{numeric}. The point estimate of the quantile.
+#' @slot std_error \code{numeric}. The standard error of the estimate.
+#' @slot ci_95 \code{numeric}. The 95% confidence interval (lower and upper bounds).
+#' @slot model_type \code{character}. Description of the model used (e.g., "Single" or "Mixture").
 #'
 setClass(
   "HydroQuantile",
