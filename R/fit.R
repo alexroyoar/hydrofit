@@ -50,7 +50,10 @@
 #' fit <- simpleFit(rain_data, thr = 0.05)
 #' print(fit$magnitude_params)
 #' }
-simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  na.rm = TRUE) {
+simpleFit <- function(x,
+                      thr = 0.1,
+                      conf.method = c("bootstrap", "sandwich"),
+                      na.rm = TRUE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -210,7 +213,10 @@ simpleFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"),  n
 #' @seealso \code{\link{simpleFit}}, \code{\link{ecf}}
 #'
 #' @export
-complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), na.rm = TRUE) {
+complexFit <- function(x,
+                       thr = 0.1,
+                       conf.method = c("bootstrap", "sandwich"),
+                       na.rm = TRUE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -341,5 +347,359 @@ complexFit <- function(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), n
   )
 
   # return the results
+  return(res)
+}
+
+
+
+#' Maximum Likelihood Estimation for a Bernoulli–Gamma Rainfall Model
+#'
+#' @description
+#' Estimates a simple rainfall model combining a Bernoulli process for
+#' occurrence and a single Gamma distribution for rainfall magnitude using
+#' maximum likelihood estimation (MLE).
+#'
+#' @details
+#' The model assumes two components:
+#' \itemize{
+#'   \item A Bernoulli process governing rainfall occurrence with probability \eqn{p}.
+#'   \item A Gamma distribution for positive rainfall amounts:
+#'     \deqn{X \sim \text{Gamma}(\alpha, \beta)}
+#' }
+#'
+#' Parameter estimation is performed via numerical optimization of the
+#' negative log-likelihood using the BFGS algorithm.
+#'
+#' Standard errors are obtained from the inverse Hessian matrix and
+#' transformed to the original parameter scale using the delta method.
+#'
+#' @param x Numeric vector of rainfall observations.
+#' @param thr Numeric threshold below which observations are treated as dry days.
+#' @param na.rm Logical. If \code{TRUE}, missing values are removed.
+#'
+#' @return An object of class \code{HydroFit} containing:
+#' \itemize{
+#'   \item \code{rain_prob}: Estimated probability of rainfall occurrence.
+#'   \item \code{magnitude_params}: Named vector of Gamma parameters (shape, scale).
+#'   \item \code{se_params}: Standard errors of parameters (if available).
+#'   \item \code{vcov}: Variance-covariance matrix of parameters (if available).
+#'   \item \code{fitted_error}: Final value of the objective function.
+#'   \item \code{convergence}: Logical indicating successful convergence.
+#' }
+#'
+#' @details
+#' Parameter vector structure in transformed space:
+#' \itemize{
+#'   \item \code{theta[1]}: logit of rainfall probability \eqn{p}
+#'   \item \code{theta[2]}: log(shape)
+#'   \item \code{theta[3]}: log(scale)
+#' }
+#'
+#' Numerical stability is ensured by:
+#' \itemize{
+#'   \item Bounding probabilities away from 0 and 1
+#'   \item Avoiding zero variance in initialization
+#'   \item Using log-transforms for positive parameters
+#' }
+#'
+#' @note
+#' The delta method is used to propagate uncertainty from the transformed
+#' parameter space to the natural parameter scale.
+#'
+#' @examples
+#' \dontrun{
+#' x <- rgamma(100, shape = 2, scale = 3)
+#' x[sample(1:100, 20)] <- 0
+#' fit <- simpleFitMLE(x, thr = 0.1)
+#' print(fit$magnitude_params)
+#' }
+#'
+#' @export
+simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
+
+  # Input checks
+  if (!is.numeric(x)) {
+    stop("x must be a numeric vector.")
+  }
+  if (thr < 0) {
+    stop("Threshold must be non-negative.")
+  }
+
+  # Remove missing values if requested
+  if (na.rm)
+    x <- x[!is.na(x)]
+
+  # Extract positive (rainfall) observations above threshold
+  x.idx <- x[x > thr]
+
+  # Initial parameter estimation using method of moments
+  mu <- mean(x.idx)
+  sig2 <- var(x.idx)
+
+  # Avoid zero variance (numerical stability)
+  if (sig2 == 0)
+    sig2 <- 1e-6
+
+  # Method of moments for Gamma(shape, scale)
+  alpha0 <- mu^2 / sig2
+  beta0  <- mu / sig2
+
+  # Initial estimate for rain probability (Bernoulli part)
+  p0 <- mean(x > thr)
+
+  # Avoid boundary values (0 or 1) for numerical stability
+  p0 <- min(max(p0, 1e-6), 1 - 1e-6)
+
+  # Initial parameter vector in transformed space
+  # (logit for probability, log for positive parameters)
+  theta.init <- c(qlogis(p0), log(alpha0), log(beta0))
+
+  # Maximum Likelihood Estimation via numerical optimization
+  fit <- optim(
+    theta.init,
+    loglik,
+    x = x,
+    thr = thr,
+    complex = FALSE,
+    method = "BFGS",
+    hessian = TRUE
+  )
+
+  # Extract optimized parameters
+  th <- fit$par
+
+  # Back-transform parameters to original scale
+  p <- plogis(th[1]) # Rain probability
+  alpha <- exp(th[2]) # Gamma shape
+  beta <- exp(th[3]) # Gamma scale
+
+  # Store magnitude parameters
+  params <- c(shape = alpha, scale = beta)
+
+  # Standard Errors and Variance-Covariance Matrix
+  se <- NULL
+  v.cov <- NULL
+
+  if (!is.null(fit$hessian)) {
+    # Invert Hessian to obtain covariance matrix in transformed space
+    vcov.theta <- try(solve(fit$hessian), silent = TRUE)
+
+    if (!inherits(vcov.theta, "try-error")) {
+      # Jacobian of the transformation (delta method)
+      J <- matrix(0, 3, 3)
+      J[1, 1] <- p * (1 - p) # derivative of logistic
+      J[2, 2] <- alpha # derivative of exp
+      J[3, 3] <- beta # derivative of exp
+
+      # Transform covariance matrix to original parameter scale
+      v.cov <- J %*% vcov.theta %*% t(J)
+
+      # Standard errors
+      se <- sqrt(diag(v.cov))
+      names(se) <- c("p", "shape", "scale")
+
+      # Label covariance matrix
+      colnames(v.cov) <- rownames(v.cov) <- c("p", "shape", "scale")
+    }
+  }
+
+  # Create the final object
+  res <- new(
+    "HydroFit",
+    rain_prob = p,
+    magnitude_params = params,
+    se_params = se,
+    vcov = v.cov,
+    fitted_error = fit$value,
+    convergence = fit$convergence == 0
+  )
+
+  # Return the results
+  return(res)
+}
+
+
+#' Maximum Likelihood Estimation for a Bernoulli–Gamma Mixture Model
+#'
+#' @description
+#' Estimates a rainfall model combining a Bernoulli process for occurrence
+#' and a two-component Gamma mixture for rainfall magnitude using
+#' maximum likelihood estimation (MLE).
+#'
+#' @details
+#' The model assumes a two-stage structure:
+#' \itemize{
+#'   \item A Bernoulli process governing rainfall occurrence with probability \eqn{p}.
+#'   \item A mixture of two Gamma distributions for positive rainfall amounts:
+#'     \deqn{f(x) = w \cdot \Gamma_1(x) + (1 - w) \cdot \Gamma_2(x)}
+#' }
+#'
+#' Parameter estimation is performed via numerical optimization of the
+#' negative log-likelihood using the BFGS algorithm.
+#'
+#' Standard errors are obtained from the inverse Hessian matrix and
+#' transformed to the original parameter scale using the delta method.
+#'
+#' @param x Numeric vector of rainfall observations.
+#' @param thr Numeric threshold below which observations are treated as dry days.
+#' @param na.rm Logical. If \code{TRUE}, missing values are removed.
+#'
+#' @return An object of class \code{HydroFit} containing:
+#' \itemize{
+#'   \item \code{rain_prob}: Estimated probability of rainfall occurrence.
+#'   \item \code{magnitude_params}: Named vector of fitted mixture parameters.
+#'   \item \code{se_params}: Standard errors of parameters (if available).
+#'   \item \code{vcov}: Variance-covariance matrix of parameters (if available).
+#'   \item \code{fitted_error}: Final value of the objective function.
+#'   \item \code{convergence}: Logical indicating successful convergence.
+#' }
+#'
+#' @details
+#' Parameter vector structure in transformed space:
+#' \itemize{
+#'   \item \code{theta[1]}: logit of rainfall probability \eqn{p}
+#'   \item \code{theta[2]}: logit of mixture weight \eqn{w}
+#'   \item \code{theta[3:6]}: log(shape) and log(scale) for each Gamma component
+#' }
+#'
+#' Numerical stability is ensured by:
+#' \itemize{
+#'   \item Bounding probabilities away from 0 and 1
+#'   \item Avoiding zero variance in initialization
+#'   \item Using log-scale transformations for positive parameters
+#' }
+#'
+#' @note
+#' The Hessian matrix may be ill-conditioned in mixture models, which can
+#' lead to unstable standard error estimates or failure of inversion.
+#'
+#' @examples
+#' \dontrun{
+#' x <- rgamma(200, shape = 2, scale = 5)
+#' x[sample(1:200, 50)] <- 0
+#' fit <- complexFitMLE(x, thr = 0.1)
+#' print(fit$magnitude_params)
+#' }
+#'
+#' @export
+complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
+
+  # Input checks
+  if (!is.numeric(x)) {
+    stop("x must be a numeric vector.")
+  }
+  if (thr < 0) {
+    stop("Threshold must be non-negative.")
+  }
+
+  # Remove missing values if requested
+  if (na.rm)
+    x <- x[!is.na(x)]
+
+  # Extract positive (rainfall) observations above threshold
+  x.idx <- x[x > thr]
+
+  # Initial parameter estimation using method of moments
+  mu <- mean(x.idx)
+  sig2 <- var(x.idx)
+
+  # Avoid zero variance (numerical stability)
+  if (sig2 == 0)
+    sig2 <- 1e-6
+
+  # Method of moments for Gamma(shape, scale)
+  alpha0 <- mu^2 / sig2
+  beta0 <- mu / sig2
+
+  # Initial estimate for rain probability (Bernoulli part)
+  p0 <- mean(x > thr)
+  p0 <- min(max(p0, 1e-6), 1 - 1e-6) # Avoid boundary values
+
+  # Initial parameter vector in transformed space
+  # (logit for probability, log for positive parameters)
+  theta.init <- c(
+    qlogis(p0),
+    # p
+    qlogis(0.5),
+    # v
+    log(alpha0),
+    log(beta0),
+    log(alpha0 / 2),
+    log(beta0 * 2)
+  )
+
+  # Maximum Likelihood Estimation via numerical optimization
+  fit <- optim(
+    theta.init,
+    loglik,
+    x = x,
+    thr = thr,
+    complex = TRUE,
+    method = "BFGS",
+    hessian = TRUE
+  )
+
+  # Extract optimized parameters
+  th <- fit$par
+
+  # Back-transform parameters to original scale
+  p <- plogis(th[1]) # Rain probability
+  v <- plogis(th[2]) # Mixture weight
+  alpha1 <- exp(th[3]) # Gamma 1 shape
+  beta1 <- exp(th[4]) # Gamma 1 scale
+  alpha2 <- exp(th[5]) # Gamma 2 shape
+  beta2 <- exp(th[6]) # Gamma 2 scale
+
+  # Store magnitude parameters
+  params <- c(
+    w = v,
+    alpha1 = alpha1,
+    beta1 = beta1,
+    alpha2 = alpha2,
+    beta2 = beta2
+  )
+
+  # Standard Errors and Variance-Covariance Matrix
+  se <- NULL
+  v.cov <- NULL
+
+  # Compute standard errors using the Hessian if available
+  if (!is.null(fit$hessian)) {
+    vcov.theta <- try(solve(fit$hessian), silent = TRUE)
+
+    if (!inherits(vcov.theta, "try-error")) {
+      # Jacobian 6x6
+      J <- matrix(0, 6, 6)
+
+      J[1, 1] <- p * (1 - p) # dp/deta_p
+      J[2, 2] <- v * (1 - v) # dv/deta_v
+      J[3, 3] <- alpha1
+      J[4, 4] <- beta1
+      J[5, 5] <- alpha2
+      J[6, 6] <- beta2
+
+      # Delta method
+      v.cov <- J %*% vcov.theta %*% t(J)
+
+      # Standard errors
+      se <- sqrt(diag(v.cov))
+      names(se) <- c("p", "w", "alpha1", "beta1", "alpha2", "beta2")
+
+      colnames(v.cov) <- rownames(v.cov) <- c("p", "w", "alpha1", "beta1", "alpha2", "beta2")
+    }
+  }
+
+  # Create the final object
+  res <- new(
+    "HydroFit",
+    rain_prob = p,
+    magnitude_params = params,
+    se_params = se,
+    vcov = v.cov,
+    fitted_error = fit$value,
+    convergence = fit$convergence == 0
+  )
+
+  # Return the results
   return(res)
 }

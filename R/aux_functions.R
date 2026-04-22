@@ -255,7 +255,9 @@ standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
     H.inv <- solve(H)
 
     # Calculate the J matrix (variability of individual gradients)
-    J <- Jmatrix(params = model$par, magnitudescal = dat, t.grid = t.grid)
+    J <- Jmatrix(params = model$par,
+                 magnitudescal = dat,
+                 t.grid = t.grid)
 
     # Sandwich Estimator: Var = H^-1 %*% J %*% H^-1
     v.cov <- H.inv %*% J %*% H.inv
@@ -263,7 +265,8 @@ standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
     # Standard errors are the square root of the diagonal of the variance-covariance matrix
     se <- sqrt(diag(v.cov))
     list(se = se, vcov = v.cov)
-  }, error = function(e) NULL)
+  }, error = function(e)
+    NULL)
 
   # Return the results
   return(res)
@@ -402,11 +405,14 @@ getQuantile <- function(params, p) {
 #' function surface is non-quadratic or numerically unstable.
 #'
 #' @param magnitude A numeric vector of observed values above the threshold.
-#' @param n.iter Integer. The number of bootstrap resamples to perform. Default is 100.
-#' @param t.grid A numeric vector of frequency values for the Empirical Characteristic Function.
+#' @param n.iter Integer. The number of bootstrap resamples to perform. Default
+#' is 100.
+#' @param t.grid A numeric vector of frequency values for the Empirical Characteristic
+#' Function.
 #' @param alpha_0 Numeric. Initial guess for the shape parameter (alpha).
 #' @param beta_0 Numeric. Initial guess for the scale parameter (beta).
-#' @param model The fitted model object (from optim) to determine the case (simple or complex).
+#' @param model The fitted model object (from optim) to determine the case (simple
+#' or complex).
 #' @details
 #' For each iteration, the function:
 #' 1. Generates a bootstrap sample of the same size as the original data.
@@ -417,10 +423,10 @@ getQuantile <- function(params, p) {
 #' @return A list containing:
 #' \itemize{
 #'   \item \code{se}: A numeric vector of standard errors for shape and scale.
-#'   \item \code{vcov}: The variance-covariance matrix derived from the bootstrap distribution.
+#'   \item \code{vcov}: The variance-covariance matrix derived from the bootstrap
+#'   distribution.
 #' }
 bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
-
   # Determine if we are in the Simple (2 params) or Complex (5 params) case
   n.par <- length(model$par)
 
@@ -440,7 +446,9 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
 
   for (i in 1:n.iter) {
     # Resample with replacement
-    sample_i <- sample(magnitude, size = length(magnitude), replace = TRUE)
+    sample_i <- sample(magnitude,
+                       size = length(magnitude),
+                       replace = TRUE)
     mu_i <- mean(sample_i)
     scaled_i <- sample_i / mu_i
 
@@ -450,12 +458,14 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
     # Optimize using the global optimal parameters as starting points
     fit_i <- tryCatch({
       stats::optim(
-        par = model$par, # We use the already fitted parameters as start
+        par = model$par,
+        # We use the already fitted parameters as start
         fn = fn,
         t.grid = t.grid,
         phi_emp = phi_emp_i
       )
-    }, error = function(e) list(par = rep(NA, n.par)))
+    }, error = function(e)
+      list(par = rep(NA, n.par)))
 
     # Save and Back-transform parameters
     # Note: Only 'beta' parameters need to be multiplied by mu_i
@@ -484,4 +494,117 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
   vcov_mat <- cov(bpars)
 
   return(list(se = se, vcov = vcov_mat))
+}
+
+
+#' Negative Log-Likelihood for Rainfall Mixture Models
+#'
+#' @description
+#' Computes the negative log-likelihood of a rainfall model that separates
+#' occurrence (Bernoulli process) from magnitude (Gamma distribution or
+#' mixture of two Gamma distributions).
+#'
+#' @details
+#' The model assumes a two-part structure:
+#' \itemize{
+#'   \item A Bernoulli process governing rainfall occurrence with probability \eqn{p}.
+#'   \item A continuous distribution for positive rainfall amounts:
+#'     \itemize{
+#'       \item A single Gamma distribution (simple model), or
+#'       \item A mixture of two Gamma distributions (complex model).
+#'     }
+#' }
+#'
+#' The parameter vector \code{theta} is defined on an unconstrained scale:
+#' \itemize{
+#'   \item \code{theta[1]}: logit of rainfall probability \eqn{p}
+#'   \item Simple model:
+#'     \itemize{
+#'       \item \code{theta[2]}: log(shape)
+#'       \item \code{theta[3]}: log(scale)
+#'     }
+#'   \item Complex model:
+#'     \itemize{
+#'       \item \code{theta[2]}: logit of mixture weight \eqn{v}
+#'       \item \code{theta[3:6]}: log(shape) and log(scale) for each Gamma component
+#'     }
+#' }
+#'
+#' Numerical stability is ensured by bounding probabilities away from 0 and 1
+#' and by preventing log(0) evaluations.
+#'
+#' @param theta Numeric vector of model parameters in transformed (unconstrained) space.
+#' @param x Numeric vector of rainfall observations.
+#' @param thr Numeric threshold below which observations are treated as no-rain events.
+#' @param complex Logical. If \code{TRUE}, a two-component Gamma mixture is used
+#'   for rainfall magnitude; otherwise a single Gamma distribution is used.
+#'
+#' @return A single numeric value: the negative log-likelihood of the model.
+#'
+#' @details
+#' This function is designed for numerical optimization (e.g., \code{optim}),
+#' hence it returns the negative log-likelihood.
+#'
+#' @examples
+#' \dontrun{
+#' theta_init <- c(-1, 0, 0)
+#' loglik(theta_init, x = rgamma(100, 2, 1), thr = 0.1, complex = FALSE)
+#' }
+#'
+loglik <- function(theta,
+                   x,
+                   thr = 0.1,
+                   complex = FALSE) {
+  # Data separation into dry and wet observations
+  x0 <- x <= thr # indicator for dry days (no rain)
+  x1 <- x > thr # indicator for wet days (rain)
+  x.idx <- x[x1] # positive rainfall amounts
+
+  # Bernoulli parameter (rain occurrence probability)
+  p <- plogis(theta[1])   # transform from logit scale to (0,1)
+
+  # Numerical stability: avoid probabilities at exact boundaries
+  p <- min(max(p, 1e-12), 1 - 1e-12)
+
+  # Likelihood contribution from dry days
+  # log P(X = 0) = log(1 - p), summed over all dry observations
+  ll0 <- sum(x0) * log(1 - p)
+
+  # Likelihood contribution from wet days
+  if (length(x.idx) == 0) {
+    ll1 <- 0  # no contribution if no positive observations
+  } else {
+    if (!complex) {
+      # SIMPLE MODEL: single Gamma distribution
+      alpha <- exp(theta[2]) # shape parameter (positive constraint)
+      beta  <- exp(theta[3]) # scale parameter (positive constraint)
+
+      # Gamma density for positive observations
+      dens <- dgamma(x.idx, shape = alpha, scale = beta)
+
+    } else {
+      # COMPLEX MODEL: mixture of two Gamma distributions
+      v <- plogis(theta[2]) # mixture weight in (0,1)
+      alpha1 <- exp(theta[3])
+      beta1  <- exp(theta[4])
+      alpha2 <- exp(theta[5])
+      beta2  <- exp(theta[6])
+
+      # Component densities
+      dens1 <- dgamma(x.idx, shape = alpha1, scale = beta1)
+      dens2 <- dgamma(x.idx, shape = alpha2, scale = beta2)
+
+      # Mixture density
+      dens <- v * dens1 + (1 - v) * dens2
+    }
+
+    # Numerical stability: avoid log(0)
+    dens <- pmax(dens, 1e-12)
+
+    # Log-likelihood contribution from positive values
+    ll1 <- sum(log(p) + log(dens))
+  }
+
+  # Return negative log-likelihood
+  return(-(ll0 + ll1))
 }
