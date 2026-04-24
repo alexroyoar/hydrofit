@@ -422,3 +422,82 @@ Quantile(fit1, p = px)
 Quantile(fit2, p = py)
 ```
 
+On the contrary, we can also calculate the return period of a given magnitude by
+using the `returnPeriod()` function, which also uses the Delta Method to propagate 
+the uncertainty. 
+```{r}
+# Calculate the return period for a given magnitude
+returnPeriod(fit2, x = 120)
+```
+
+We can also visualize the magnitude-duration curves and their confidence intervals 
+using the results of this functions. For example, we can plot the return value curve 
+for the first series as follows:
+```{r}
+# Creates an empty df to store the results
+res <- data.frame(
+  return_period = numeric(),
+  ret_value = numeric(),
+  l_ci = numeric(),
+  u_ci = numeric()
+)
+
+# Loop to calculate the return values for different return periods
+for (k in c(1, 10, 20, 50, 100)) {
+  # Calculate the cumulative probability for the return period
+  p <- cumprob(rain_prob = fit1@rain_prob, rp = k)
+  # Estimate the quantiles for the given probability
+  q <- Quantile(fit1, p = p)
+  
+  # Store the results in the data frame
+  res <- rbind(
+    res,
+    data.frame(
+      return_period = k,
+      ret_value = q@estimate,
+      l_ci = q@ci_95[1],
+      u_ci = q@ci_95[2]
+    )
+  )
+}
+
+# Plot the return value curve with confidence intervals
+par(
+  mar = c(4.5, 4.5, 3, 1.5),
+  mgp = c(2.8, 0.7, 0),
+  las = 1
+)
+plot(
+  res$return_period,
+  res$ret_value,
+  type = "o",
+  pch = 18,
+  xlab = "Return Period in years (log scale)",
+  ylab = "Return Value (mm)",
+  main = "Rainfall Frequency Curve",
+  col = "black",
+  lwd = 1.5,
+  cex = 1.4,
+  ylim = range(c(res$l_ci, res$u_ci)),
+  log = "x"
+)
+grid(
+  nx = NULL,
+  ny = NULL,
+  col = "gray80",
+  lty = "dotted"
+)
+lines(res$return_period, res$l_ci, lty = 3, lwd = 1.5)
+lines(res$return_period, res$u_ci, lty = 3, lwd = 1.5)
+abline(h = 0, col = "black", lty = 2)
+legend(
+  "bottomright",
+  legend = c("Return Level", "95% Confidence Interval"),
+  col = c("black", "black"),
+  lty = c(1, 3),
+  pch = c(18, NA),
+  lwd = 1.5,
+  inset = c(0.05, 0.08)
+)
+```
+

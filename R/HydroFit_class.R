@@ -116,6 +116,50 @@ setClass(
   )
 )
 
+
+#' S4 Class representing Return Period Inference
+#'
+#' @description
+#' A formal class to store the estimated return period for a specific
+#' rainfall magnitude, including uncertainty bounds.
+#'
+#' @slot threshold \code{numeric}. The rainfall magnitude used as input.
+#' @slot return_period \code{numeric}. The estimated return period (point estimate).
+#' @slot std_error \code{numeric}. Standard error of the RP via Delta Method.
+#' @slot ci_95 \code{numeric}. 95% confidence interval for the return period.
+#' @slot scale \code{character}. The time scale used (annual, monthly, daily).
+#' @slot model_type \code{character}. "Single Gamma" or "Mixture Gamma".
+#'
+setClass(
+  "HydroInference",
+  contains = "HydroBase",
+  slots = c(
+    threshold = "numeric",
+    return_period = "numeric",
+    std_error = "numeric",
+    ci_95 = "numeric",
+    scale = "character",
+    model_type = "character"
+  )
+)
+
+#' Show method for HydroInference objects
+#'
+#' @param object An object of class \code{HydroInference}.
+setMethod("show", "HydroInference", function(object) {
+  cat("========================================\n")
+  cat("      Rainfall Return Period Inference  \n")
+  cat("========================================\n")
+  cat("Model Type:      ", object@model_type, "\n")
+  cat("Time Scale:      ", object@scale, "\n")
+  cat("Rain Threshold:  ", round(object@threshold, 2), " units\n")
+  cat("----------------------------------------\n")
+  cat("ESTIMATED RP:    ", round(object@return_period, 2), " ", object@scale, "(s)\n")
+  cat("Std. Error:      ", round(object@std_error, 3), "\n")
+  cat("95% CI:          [", round(object@ci_95[1], 2), ",", round(object@ci_95[2], 2), "]\n")
+  cat("========================================\n")
+})
+
 #' Show method for Quantile objects
 #'
 #' @description
@@ -129,7 +173,6 @@ setClass(
 #' @return No return value. The function prints a summary to the console
 #' as a side effect.
 #'
-#' @export
 setMethod("show", "HydroQuantile", function(object) {
   cat("========================================\n")
   cat("       Rainfall Quantile Estimate        \n")
@@ -156,7 +199,6 @@ setMethod("show", "HydroQuantile", function(object) {
 #' @return No return value. The function prints a summary to the console
 #' as a side effect.
 #'
-#' @export
 setMethod("show", "JointSpells", function(object) {
   cat("========================================\n")
   cat("       Joint Rainfall Spell Analysis     \n")
@@ -194,7 +236,6 @@ setMethod("show", "JointSpells", function(object) {
 #'
 #' @return Invisibly returns \code{NULL}. Called automatically when printing
 #' a \code{HydroFit} object.
-#' @export
 setMethod("show", "HydroFit", function(object) {
   cat("HydroFit object\n")
   cat("Rain probability:", round(object@rain_prob, 3), "\n")
@@ -220,7 +261,6 @@ setMethod("show", "HydroFit", function(object) {
 #' Custom \code{show} method for objects of class \code{Spells}.
 #'
 #' @param object An object of class \code{Spells}.
-#' @export
 setMethod("show", "Spells", function(object) {
   cat("\n========================================\n")
   cat("       Rainfall Spells Analysis         \n")
@@ -263,8 +303,6 @@ setMethod("show", "Spells", function(object) {
 #'   (required to plot the histogram).
 #' @param ... Additional graphical parameters passed to the underlying
 #'   plotting functions.
-#'
-#' @export
 setMethod("plot", signature(x = "HydroFit", y = "numeric"),
           function(x, y, ...) {
 

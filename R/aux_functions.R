@@ -612,3 +612,57 @@ loglik <- function(theta,
   # Return negative log-likelihood
   return(-(ll0 + ll1))
 }
+
+
+#' Probability Function for Single and Mixture Gamma Distributions
+#' @description Helper for returnPeriod to calculate CDF and its gradient.
+getProbability <- function(params, x) {
+  if (length(params) == 2) {
+    # Single Gamma: shape, scale
+    return(stats::pgamma(x, shape = params[1], scale = params[2]))
+  } else {
+    # Mixture Gamma: w, alpha1, beta1, alpha2, beta2
+    w <- params[1]
+    return(w * stats::pgamma(x, shape = params[2], scale = params[3]) +
+             (1 - w) * stats::pgamma(x, shape = params[4], scale = params[5]))
+  }
+}
+
+
+
+#' Map Distribution Parameters to Return Period
+#'
+#' @description
+#' An internal helper function that converts rainfall magnitude distribution
+#' parameters into a chronological return period. This function is primarily
+#' designed to be used as the objective function for numerical differentiation
+#' (Delta Method) to estimate the uncertainty of a return period.
+#'
+#' @param params Numeric vector. The fitted parameters of the magnitude model.
+#'    Can be length 2 (Single Gamma: \code{shape, scale}) or
+#'    length 5 (Mixture Gamma: \code{w, alpha1, beta1, alpha2, beta2}).
+#' @param thr Numeric. The rainfall magnitude (depth) for which the
+#'    return period is being calculated.
+#' @param lam Numeric. The adjusted rainfall frequency (\eqn{\lambda}) for the
+#'    chosen time scale (e.g., \code{fit@rain_prob * 365.25} for annual scale).
+#'
+#' @details
+#' The function first calculates the cumulative probability \eqn{p = F(x|\theta)}
+#' using \code{\link{getProbability}}. It then applies the inverse of the
+#' Poisson-process extreme value formula:
+#' \deqn{RP = -\frac{1}{\lambda \cdot \log(p)}}
+#'
+#' To ensure numerical stability during optimization or differentiation,
+#' probabilities are clamped to the interval \eqn{[10^{-12}, 1 - 10^{-12}]}
+#' to avoid infinite values resulting from \eqn{\log(0)} or \eqn{\log(1)}.
+#'
+#' @return A numeric value representing the estimated return period.
+#'
+#' @seealso \code{\link{getProbability}}, \code{\link{InferenceRP}}
+rp.mapping <- function(params, thr, lam) {
+  p <- getProbability(params, thr)
+  # Numerical stability: clamp p to avoid log(0) or log(1)
+  p <- pmin(pmax(p, 1e-12), 1 - 1e-12)
+  rp <- -1 / (lam * log(p))
+  return(rp)
+}

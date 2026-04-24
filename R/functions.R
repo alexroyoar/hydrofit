@@ -204,6 +204,77 @@ cumprob <- function(rain_prob,
 
 
 
+#' Estimate Return Period for a Given Magnitude
+#'
+#' @description
+#' Calculates the return period (RP) for a specific rainfall magnitude
+#' and estimates the uncertainty (Standard Error and Confidence Intervals)
+#' using the Delta Method.
+#'
+#' @param fit A \code{HydroFit} object.
+#' @param x Numeric. The rainfall magnitude (e.g., 50.5 mm).
+#' @param scale Character. The time scale for reporting:
+#'    \code{"annual"} (default), \code{"monthly"}, or \code{"daily"}.
+#'
+#' @details
+#' The return period is calculated by inverting the Poisson-Gamma process:
+#' \deqn{RP = -1 / (\lambda_{scale} \cdot \log(F(x|\theta)))}
+#' where \eqn{F(x)} is the CDF of the magnitude model. Uncertainty is
+#' propagated from the parameter covariance matrix \eqn{\Sigma} to the RP
+#' estimate using the Delta Method.
+#'
+#' @import numDeriv
+#'
+#' @return A list (or optionally an S4 object) containing:
+#' \itemize{
+#'    \item \code{magnitude}: The input rainfall value.
+#'    \item \code{return_period}: Estimated return period in the chosen scale.
+#'    \item \code{std_error}: Standard error via Delta Method.
+#'    \item \code{ci_95}: 95\% Confidence Interval for the RP.
+#' }
+#'
+#' @export
+returnPeriod <- function(fit, x, scale = c("annual", "monthly", "daily")) {
+  # Input validation
+  if (!inherits(fit, "HydroFit")) {
+    stop("The 'fit' argument must be a 'HydroFit' object.")
+  }
+
+  scale <- match.arg(scale)
+  sc <- switch(scale, "annual" = 365.25, "monthly" = 365.25 / 12, "daily" = 1)
+
+  theta.hat <- fit@magnitude_params
+  v.cov <- fit@vcov
+  lambda <- fit@rain_prob * sc
+
+  # Point estimate
+  est.rp <- rp.mapping(theta.hat, x, lambda)
+
+  # Delta Method: Gradient of the RP function with respect to theta
+  grad <- numDeriv::grad(func = rp.mapping, x = theta.hat,
+                            thr = x, lam = lambda)
+
+  # Variance calculation: t(grad) %*% Sigma %*% grad
+  variance <- t(grad) %*% v.cov %*% grad
+  SE <- sqrt(as.numeric(variance))
+
+  # Results assembly
+  res <- new(
+    "HydroInference",
+    threshold = x,
+    return_period = est.rp,
+    std_error = SE,
+    ci_95 = c(low = max(0, est.rp - 1.96 * SE),
+              high = est.rp + 1.96 * SE),
+    scale = scale,
+    model_type = ifelse(length(theta.hat) == 5, "Mixture Gamma", "Single Gamma")
+  )
+
+  # Return the results
+  return(res)
+}
+
+
 #' Compare Simple vs. Complex Gamma Mixture Models
 #'
 #' @description
