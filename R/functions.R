@@ -360,3 +360,79 @@ biModalGamma <- function(x, par) {
   w * dgamma(x, shape = par["alpha1"], scale = par["beta1"]) +
     (1 - w) * dgamma(x, shape = par["alpha2"], scale = par["beta2"])
 }
+
+
+#' Decluster Rainfall Series (Runs Method)
+#'
+#' @description
+#' Filters a rainfall series to keep only the maximum value (peak) of each
+#' independent storm event. This ensures the independence of observations,
+#' a key assumption for Poisson-process extreme value models.
+#'
+#' @param x Numeric vector of daily rainfall.
+#' @param thr Numeric. Threshold to define a wet day (default 0.1).
+#' @param gap Integer. Minimum number of days between events to be
+#'   considered independent (default 2).
+#'
+#' @details
+#' If multiple days above the threshold are separated by fewer than \code{gap}
+#' days, they are grouped into a single cluster. Only the maximum value of
+#' the cluster is retained; all other days are set to 0.
+#'
+#' @return A numeric vector of the same length as \code{x}, where non-peak
+#'   values are replaced by 0.
+#' @export
+decluster <- function(x, thr = 0.1, gap = 2) {
+  # input checks
+  if (!is.numeric(x)) {
+    stop("Input 'x' must be a numeric vector.")
+  }
+  if (!is.numeric(thr) || length(thr) != 1) {
+    stop("Threshold 'thr' must be a single numeric value.")
+  }
+  if (!is.numeric(gap) || length(gap) != 1) {
+    stop("Threshold 'gap' must be a single numeric value.")
+  }
+
+  # Handle NAs to prevent algorithm failure by treating them as dry days
+  xx <- x
+  xx[is.na(xx)] <- 0
+
+  # Initialize result vector with zeros (same length as input)
+  res <- rep(0, length(x))
+
+  # Identify indices of days exceeding the threshold
+  idx <- which(xx > thr)
+
+  # Return early if no days exceed the threshold
+  if (length(idx) == 0)
+    return(res)
+
+  # Handle the single-event case
+  if (length(idx) == 1) {
+    res[idx] <- xx[idx]
+    return(res)
+  }
+
+  # Calculate distance between extreme days to identify clusters
+  # A new cluster starts if the gap between indices is greater than 'gap'
+  diffs <- diff(idx)
+  cluster.id <- c(1, cumsum(diffs > gap) + 1)
+
+  # Split indices into groups according to their cluster ID
+  cindex <- split(idx, cluster.id)
+
+  # Iterate through each cluster to find and retain only the peak value
+  for (i in cindex) {
+    # Identify the maximum value within the current cluster
+    max.val <- max(xx[i])
+
+    # Find the position of the peak (take the first one in case of ties)
+    max.pos <- i[which.max(xx[i])]
+
+    # Assign the peak value to its original position in the result vector
+    res[max.pos] <- max.val
+  }
+
+  return(res)
+}

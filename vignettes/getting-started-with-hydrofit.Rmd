@@ -19,6 +19,19 @@ vignette: >
 ---
 
 <style>
+body {
+  text-align: justify;
+  font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+p {
+  text-align: justify;
+}
+
+ul, ol {
+  text-align: justify;
+}
+
 .title {
   text-align: center;
   color: #2c3e50;
@@ -33,12 +46,14 @@ pre {
   border-radius: 10px !important;
   box-shadow: 0 4px 6px rgba(0,0,0,0.05);
   border: 1px solid #e1e1e1 !important;
+  text-align: left; 
 }
 
 h1, h2 {
   color: #1a5a96;
   border-bottom: 1px solid #eee;
   padding-bottom: 10px;
+  text-align: left; 
 }
 
 img {
@@ -54,36 +69,12 @@ img {
   color: white !important;
   border-color: #1a252f !important;
   transition: all 0.3s ease;
-}
-
-.btn-default:hover {
-  background-color: #1a5a96 !important;
-  border-color: #1a5a96 !important;
-}
-
-.list-group-item.active, 
-.list-group-item.active:focus, 
-.list-group-item.active:hover {
-  background-color: #d1e7ff !important;
-  color: #1a5a96 !important;           
-  border-color: #b8daff !important;
-}
-
-#TOC li a:hover {
-  color: #1a5a96 !important;
-  background-color: #f0f7ff;
-}
-
-.btn-default {
-  background-color: #2c3e50 !important;
-  color: white !important;
-  border-color: #1a252f !important;
   border-radius: 6px !important; 
   padding: 4px 12px !important;
-  margin: 5px !important;        
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2) !important;  */
+  margin: 5px !important;         
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2) !important; 
   outline: none !important;      
-  position: relative;           
+  position: relative;            
   z-index: 10;
 }
 
@@ -93,10 +84,23 @@ img {
   transform: translateY(-1px);   
 }
 
+.list-group-item.active, 
+.list-group-item.active:focus, 
+.list-group-item.active:hover {
+  background-color: #d1e7ff !important;
+  color: #1a5a96 !important;            
+  border-color: #b8daff !important;
+}
+
+#TOC li a:hover {
+  color: #1a5a96 !important;
+  background-color: #f0f7ff;
+}
+
 .code-folding-btn {
   margin-bottom: 8px !important;
   display: block;
-  float: right;                  
+  float: right;                                   
 }
 
 pre {
@@ -104,7 +108,7 @@ pre {
   border-radius: 10px !important;
   box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
   border: 1px solid #e1e1e1 !important;
-  overflow: visible !important; 
+  overflow: visible !important;  
 }
 </style>
 
@@ -124,6 +128,89 @@ library(hydrofit)
 
 
 # Magnitude Adjustment 
+
+## Methods
+
+To model precipitation, **hydrofit** follows a two-stage "hurdle" or "marginalist" 
+approach, separating the occurrence of rain from its intensity.
+
+### 1. Occurrence Model (Bernoulli) {.unnumbered}
+The first step determines the probability of a "wet" day ($\rho$). This is modeled using a **Bernoulli distribution**:
+   
+$$P(X > \text{thr}) = \rho$$
+
+Where `thr` is the user-defined threshold (default 0.1 mm) below which a day is considered dry.
+
+### 2. Intensity Model (Gamma & ECF) {.unnumbered}
+For wet days, we model the rainfall magnitude ($x$). The core of the intensity model is the **Gamma distribution**, whose probability density function (PDF) is defined as:
+
+$$f(x | \alpha, \beta) = \frac{1}{\beta^\alpha \Gamma(\alpha)} x^{\alpha - 1} e^{-x/\beta}, \quad x > 0$$
+
+Where:
+
+* $\alpha > 0$ is the **shape** parameter.
+
+* $\beta > 0$ is the **scale** parameter.
+
+* $\Gamma(\alpha)$ is the Gamma function.
+
+While many packages use Maximum Likelihood Estimation (MLE), **hydrofit** implements estimation via the **Empirical Characteristic Function (ECF)**.
+
+The Characteristic Function (CF) of a random variable is the Fourier transform of its PDF. For a Gamma distribution, the theoretical CF is:
+
+$$\phi(t | \alpha, \beta) = (1 - i\beta t)^{-\alpha}$$
+
+To estimate the parameters, we minimize the discrepancy between the theoretical CF and the Empirical CF ($\hat{\phi}_n(t)$). However, to improve numerical stability and ensure a well-conditioned Hessian matrix for uncertainty estimation, **hydrofit** minimizes the **log-transformed Mean Squared Error (Log-MSE)**:
+
+$$\min_{\theta} \ln \left( \frac{1}{K} \sum_{k=1}^K | \hat{\phi}_n(t_k) - \phi(t_k | \theta) |^2 + \epsilon \right)$$
+
+Where:
+* $| \cdot |^2$ denotes the squared modulus in the complex plane.
+
+* $K$ is the number of points in the frequency grid ($t$).
+
+* $\epsilon = 10^{-10}$ is a stability constant to prevent logarithmic singularities.
+
+### Implementation {.unnumbered}
+
+The package provides two main fitting functions:
+
+* `simpleFit()`: Fits a single Gamma distribution.
+
+* `complexFit()`: Fits a weighted mixture of two Gamma distributions for bi-modal or heavy-tailed regimes.
+
+$$f(x | \theta) = w \cdot f_1(x | \alpha_1, \beta_1) + (1 - w) \cdot f_2(x | \alpha_2, \beta_2)$$
+
+### Alternative Estimation: Maximum Likelihood (MLE) {.unnumbered}
+
+While ECF optimization is a distinctive feature of **hydrofit**, the package also provides the option to use **Maximum Likelihood Estimation (MLE)**. This is the classical approach for parameter estimation, finding the values that maximize the probability of the observed data.
+
+The likelihood function for our hurdle model combines the Bernoulli process ($L_B$) and the Gamma intensity ($L_G$):
+
+$$L(\theta | \mathbf{x}) = \prod_{i=1}^n \left[ \rho \cdot f(x_i | \alpha, \beta) \right]^{I(x_i > \text{thr})} \cdot \left[ 1 - \rho \right]^{I(x_i \leq \text{thr})}$$
+
+#### Numerical Stability and Parameter Transformation {.unnumbered}
+
+To ensure numerical stability during optimization (using the BFGS algorithm), **hydrofit** performs estimation in a transformed parameter space:
+
+* **Logit transform** for probabilities ($p, w$): Ensures values remain strictly 
+between 0 and 1.
+
+* **Log transform** for Gamma parameters ($\alpha, \beta$): Ensures parameters remain positive.
+
+Uncertainty is then propagated back to the original scale using the **Delta Method** 
+via the Jacobian of the transformations.
+
+#### MLE Implementation {.unnumbered}
+
+The methodology is implemented throughout two functions:
+
+* `simpleFitMLE()`: Fits a single Gamma distribution.
+
+* `complexFitMLE()`: Fits a weighted mixture of two Gamma distributions for bi-modal 
+or heavy-tailed regimes.
+
+## Example: Fitting the Mixture Model
 
 First of all, we need to create or load daily precipitation data. For this example, 
 we will create a synthetic tuple of 30 years of data. 
@@ -379,27 +466,55 @@ abline(h = 0, col = "black", lty = 2)
 
 # Extreme Values
 
-This package also allows us to estimate the return levels of extreme rainfall events using 
-the fitted models. We can use the *estimateQuantiles* function to estimate the quantiles 
-for a given return period at a 95% confidence level. To compute the CI, the function 
-uses the Delta Method to propagate the uncertainty of the estimated parameters.
+This package also allows us to estimate the return levels of extreme rainfall events 
+using the fitted models. We can use the `Quantile()` function to estimate the quantiles 
+for a given return period at a 95% confidence level. To compute the confidence 
+intervals (CI), the function uses the **Delta Method** to propagate the uncertainty 
+of the estimated parameters.
+
+### Independence and De-clustering {.unnumbered}
+
+A fundamental assumption in extreme value theory (e.g., the Poisson-process model) 
+is that events must be independent and identically distributed (i.i.d.). In rainfall 
+series, extreme values often appear in clusters due to the multi-day duration of 
+meteorological systems. 
+
+To address this, **hydrofit** provides the `decluster` function. This function 
+implements the **Runs Method**, which filters the series to retain only the peak 
+(maximum) value of each storm event. By default, it considers events as independent 
+if they are separated by at least two days (`gap = 2`). Using a declustered series 
+is highly recommended when the primary goal is to estimate chronological return 
+periods.
+
+## Synchronized Workflow
 
 By default, rainfall magnitude models in **hydrofit** are fitted on an event basis 
-(daily scale). However, the `Quantile()` function is designed to report return periods 
-in chronologically meaningful units: **annual**, **monthly**, or **daily**.
+(daily scale). However, the `Quantile()` function is designed to report return 
+periods in chronologically meaningful units: **annual**, **monthly**, or **daily**.
 
-To ensure consistency, we recommend a two-step workflow:
-1. Use the `cumprob()` function to translate a return period (e.g., 100 years) into 
-   the appropriate cumulative probability ($p$). This function automatically 
-   accounts for the rainfall frequency ($\lambda$) using a Poisson process 
-   approximation.
-2. Pass this probability to the `Quantile()` function, specifying the same time 
-   `scale`. This ensures that the uncertainty propagation via the Delta Method 
-   and the reported return period in the output are perfectly synchronized.
+To ensure consistency, we recommend a three-step workflow:
+
+1. **De-cluster the series** (optional but recommended): Use `decluster` to extract 
+independent storm peaks. This ensures that the rainfall frequency ($\lambda$) 
+correctly represents independent events per year.
+
+2. **Calculate cumulative probability**: Use the `cumprob()` function to translate 
+a return period (e.g., 100 years) into the appropriate cumulative probability ($p$). 
+This function automatically accounts for the rainfall frequency ($\lambda$) using 
+a Poisson process approximation.
+
+3. **Estimate Quantile**: Pass this probability to the `Quantile()` function, 
+specifying the same time `scale`. This ensures that the uncertainty propagation 
+via the Delta Method and the reported return period in the output are perfectly 
+synchronized.
 
 For example, to estimate the return level for a 100-year return period, we can do 
 the following:
 ```{r}
+# Decluster the series to retain only independent storm peaks
+xdat$x <- decluster(xdat$x, gap = 2)
+xdat$y <- decluster(xdat$y, gap = 2)
+
 # Calculate the cumulative probability for a 100-year return period
 fit1 <- complexFit(xdat$x)
 fit2 <- complexFit(xdat$y)
@@ -491,7 +606,7 @@ lines(res$return_period, res$l_ci, lty = 3, lwd = 1.5)
 lines(res$return_period, res$u_ci, lty = 3, lwd = 1.5)
 abline(h = 0, col = "black", lty = 2)
 legend(
-  "bottomright",
+  "topleft",
   legend = c("Return Level", "95% Confidence Interval"),
   col = c("black", "black"),
   lty = c(1, 3),
