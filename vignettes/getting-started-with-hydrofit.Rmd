@@ -174,9 +174,9 @@ and *plotComplexGammaFit* functions directly.
 ```{r}
 par(mfrow = c(1, 2)) # set up the plotting area for two plots
 # Plot the simple Gamma fit
-plot(s.fit, xdat$x, main = "Simple Gamma Fit", legend = F)
+plotGammaFit(fit = s.fit, x = xdat$x, main = "Simple Gamma Fit", legend = F)
 # Plot the mixture Gamma fit
-plot(c.fit, xdat$y, main = "Mixture")
+plotComplexGammaFit(fit = c.fit, x = xdat$y, main = "Mixture")
 ```
 
 We can use the plots to visually assess how well the fitted models capture the 
