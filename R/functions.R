@@ -290,6 +290,12 @@ returnPeriod <- function(fit, x, scale = c("annual", "monthly", "daily")) {
 #'
 #' @export
 checkModels <- function(x, ...) {
+  
+  # Input checks
+  if (!is.numeric(x)) {
+    stop("x must be a numeric vector.")
+  }
+  
   # Extract the threshold from the additional arguments, defaulting to 0.1 if not provided
   args <- list(...)
   thr <- if ("thr" %in% names(args))
@@ -477,6 +483,13 @@ decluster <- function(x, thr = 0.1, gap = 2) {
 #' @export
 compareModels <- function(x, thr = 0.1) {
   
+  # Input checks
+  if (!is.numeric(x)) {
+    stop("x must be a numeric vector.")
+  }
+  if (thr < 0) {
+    stop("Threshold must be non-negative.")
+  }
   
   suppressWarnings({
   
