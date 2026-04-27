@@ -3,6 +3,7 @@
 export(Quantile)
 export(analyzeSpells)
 export(checkModels)
+export(compareModels)
 export(complexFit)
 export(complexFitMLE)
 export(cumprob)

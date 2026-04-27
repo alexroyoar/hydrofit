@@ -39,10 +39,10 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 
   # Simulation of the magnitude (only for days with states == 1)
   res <- numeric(n)
-  n_wet_days <- sum(states)
+  n.wet_days <- sum(states)
 
-  if (n_wet_days > 0) {
-    res[states == 1] <- rgamma(n_wet_days, shape = alpha, scale = beta)
+  if (n.wet_days > 0) {
+    res[states == 1] <- rgamma(n.wet_days, shape = alpha, scale = beta)
   }
 
   return(res)
@@ -434,5 +434,123 @@ decluster <- function(x, thr = 0.1, gap = 2) {
     res[max.pos] <- max.val
   }
 
+  return(res)
+}
+
+
+
+#' Comprehensive Model Comparison for Rainfall Mixture Distributions
+#'
+#' @description
+#' This function performs a rigorous comparison between four candidate models 
+#' for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted 
+#' using both Empirical Characteristic Function (ECF) and Maximum Likelihood 
+#' Estimation (MLE) methods. Models are ranked based on their Information 
+#' Criteria (AIC) and goodness-of-fit.
+#'
+#' @param x A numeric vector of daily rainfall observations.
+#' @param thr A non-negative numeric value representing the threshold below 
+#'   which observations are considered dry days. Default is 0.1.
+#'
+#' @details
+#' The function evaluates models by bringing them to a common ground: the 
+#' Likelihood domain. Even for ECF-based models, it calculates the 
+#' Log-Likelihood of the observed data given the estimated parameters. 
+#' It considers both the occurrence (Bernoulli) and the magnitude (Gamma/Mixture).
+#' 
+#' Complexity is penalized using the Akaike Information Criterion (AIC), 
+#' and the distance between the empirical and theoretical distributions 
+#' is measured via the Kolmogorov-Smirnov (KS) statistic.
+#'
+#' @return A data frame containing:
+#' \itemize{
+#'   \item \code{Model}: Name of the fitting method and structure.
+#'   \item \code{K}: Number of free parameters in the model.
+#'   \item \code{LogLik}: Total Log-Likelihood (Occurrence + Magnitude).
+#'   \item \code{AIC}: Akaike Information Criterion.
+#'   \item \code{KS_Stat}: Kolmogorov-Smirnov distance.
+#'   \item \code{Converged}: Logical indicating if the optimizer converged.
+#'   \item \code{Weight}: Akaike Weights (relative probability of being the best 
+#'   model).
+#' }
+#'
+#' @export
+compareModels <- function(x, thr = 0.1) {
+  
+  
+  suppressWarnings({
+  
+  # Fit all four candidate models
+  # ECF-based models (Frequency domain)
+  m_s_ecf <- simpleFit(x, thr = thr)
+  m_c_ecf <- complexFit(x, thr = thr)
+  
+  # MLE-based models (Likelihood domain)
+  m_s_mle <- simpleFitMLE(x, thr = thr)
+  m_c_mle <- complexFitMLE(x, thr = thr)
+  
+  fits <- list(
+    "ECF_Simple"  = m_s_ecf, 
+    "ECF_Complex" = m_c_ecf, 
+    "MLE_Simple"  = m_s_mle, 
+    "MLE_Complex" = m_c_mle
+  )
+  
+  # Prepare data for evaluation (Wet days only)
+  x.wet <- sort(x[x > thr & !is.na(x)])
+  n.wet <- length(x.wet)
+  n.total <- length(x[!is.na(x)])
+  
+  # Define evaluation logic
+  results <- lapply(names(fits), function(model_name) {
+    obj <- fits[[model_name]]
+    p_mag <- obj@magnitude_params
+    p_occ <- obj@rain_prob
+    
+    # Calculate Magnitude Likelihood (Common ground for all models)
+    if (length(p_mag) == 2) {
+      # Simple Gamma Magnitude
+      dens <- dgamma(x.wet, shape = p_mag["shape"], scale = p_mag["scale"])
+      cdfs <- gammaCDF(x.wet, p_mag)
+      k <- 3 # shape, scale + prob_rain
+    } else {
+      # Double Gamma Mixture Magnitude
+      dens <- p_mag["w"] * dgamma(x.wet, p_mag["alpha1"], scale = p_mag["beta1"]) +
+        (1 - p_mag["w"]) * dgamma(x.wet, p_mag["alpha2"], scale = p_mag["beta2"])
+      cdfs <- biModalCDF(x.wet, p_mag)
+      k <- 6 # w, a1, b1, a2, b2 + prob_rain
+    }
+    
+    # Global Log-Likelihood (Occurrence + Magnitude)
+    # log(L) = sum(log(Bernoulli)) + sum(log(Gamma_Mixture))
+    ll_occ <- (n.total - n.wet) * log(1 - p_occ) + n.wet * log(p_occ)
+    ll_mag <- sum(log(pmax(dens, 1e-12))) # Numerical stability
+    total_ll <- ll_occ + ll_mag
+    
+    # Kolmogorov-Smirnov Statistic (Maximum vertical distance to ECDF)
+    # Measures how well the model follows the empirical distribution curve
+    ecdf_vals <- (1:n.wet) / n.wet
+    ks_stat <- max(abs(ecdf_vals - cdfs))
+    
+    data.frame(
+      Model = model_name,
+      K = k,
+      LogLik = round(total_ll, 2),
+      AIC = round(2 * k - 2 * total_ll, 2),
+      KS_Stat = round(ks_stat, 4),
+      Converged = obj@convergence
+    )
+  })
+  
+  # Final table assembly and ranking
+  res <- do.call(rbind, results)
+  
+  # Calculate AIC Weights (Probability of being the best model)
+  delta_aic <- res$AIC - min(res$AIC)
+  res$Weight <- round(exp(-0.5 * delta_aic) / sum(exp(-0.5 * delta_aic)), 3)
+  
+  })
+  
+  # Sort by AIC (Lower is better)
   return(res)
 }
