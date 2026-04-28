@@ -1,5 +1,4 @@
 ---
-title: "hydrofit"
 output: github_document
 ---
 
@@ -106,5 +105,5 @@ print(joint@cpi)
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
+This project is licensed under the GPL License. See the [LICENSE](LICENSE) file 
 for details.

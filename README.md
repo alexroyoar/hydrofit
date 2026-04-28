@@ -1,5 +1,3 @@
-hydrofit
-================
 
 # hydrofit <img src="man/figures/logo.png" align="right" height="139" />
 
@@ -110,5 +108,5 @@ print(joint@cpi)
 
 ## License
 
-This project is licensed under the MIT License. See the
+This project is licensed under the GPL License. See the
 [LICENSE](LICENSE) file for details.
