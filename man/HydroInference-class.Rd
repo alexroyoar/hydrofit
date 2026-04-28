@@ -11,16 +11,16 @@ rainfall magnitude, including uncertainty bounds.
 \section{Slots}{
 
 \describe{
-\item{\code{threshold}}{\code{numeric}. The rainfall magnitude used as input.}
+\item{\code{threshold}}{`numeric`. The rainfall magnitude used as input.}
 
-\item{\code{return_period}}{\code{numeric}. The estimated return period (point estimate).}
+\item{\code{return_period}}{`numeric`. The estimated return period (point estimate).}
 
-\item{\code{std_error}}{\code{numeric}. Standard error of the RP via Delta Method.}
+\item{\code{std_error}}{`numeric`. Standard error of the RP via Delta Method.}
 
-\item{\code{ci_95}}{\code{numeric}. 95% confidence interval for the return period.}
+\item{\code{ci_95}}{`numeric`. 95\% confidence interval for the return period.}
 
-\item{\code{scale}}{\code{character}. The time scale used (annual, monthly, daily).}
+\item{\code{scale}}{`character`. The time scale used (annual, monthly, daily).}
 
-\item{\code{model_type}}{\code{character}. "Single Gamma" or "Mixture Gamma".}
+\item{\code{model_type}}{`character`. "Single Gamma" or "Mixture Gamma".}
 }}
 

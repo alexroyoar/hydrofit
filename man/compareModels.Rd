@@ -9,7 +9,7 @@ compareModels(x, thr = 0.1)
 \arguments{
 \item{x}{A numeric vector of daily rainfall observations.}
 
-\item{thr}{A non-negative numeric value representing the threshold below 
+\item{thr}{A non-negative numeric value representing the threshold below
 which observations are considered dry days. Default is 0.1.}
 }
 \value{
@@ -21,24 +21,23 @@ A data frame containing:
   \item \code{AIC}: Akaike Information Criterion.
   \item \code{KS_Stat}: Kolmogorov-Smirnov distance.
   \item \code{Converged}: Logical indicating if the optimizer converged.
-  \item \code{Weight}: Akaike Weights (relative probability of being the best 
+  \item \code{Weight}: Akaike Weights (relative probability of being the best
   model).
 }
 }
 \description{
-This function performs a rigorous comparison between four candidate models 
-for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted 
-using both Empirical Characteristic Function (ECF) and Maximum Likelihood 
-Estimation (MLE) methods. Models are ranked based on their Information 
-Criteria (AIC) and goodness-of-fit.
+This function performs a rigorous comparison between four candidate models
+for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted
+using both Empirical Characteristic Function (ECF) and Maximum Likelihood
+Estimation (MLE) methods.
 }
 \details{
-The function evaluates models by bringing them to a common ground: the 
-Likelihood domain. Even for ECF-based models, it calculates the 
-Log-Likelihood of the observed data given the estimated parameters. 
+The function evaluates models by bringing them to a common ground: the
+Likelihood domain. Even for ECF-based models, it calculates the
+Log-Likelihood of the observed data given the estimated parameters.
 It considers both the occurrence (Bernoulli) and the magnitude (Gamma/Mixture).
 
-Complexity is penalized using the Akaike Information Criterion (AIC), 
-and the distance between the empirical and theoretical distributions 
+Complexity is penalized using the Akaike Information Criterion (AIC),
+and the distance between the empirical and theoretical distributions
 is measured via the Kolmogorov-Smirnov (KS) statistic.
 }

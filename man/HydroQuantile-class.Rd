@@ -19,8 +19,9 @@ their standard errors, and confidence intervals derived via the Delta Method.
 
 \item{\code{std_error}}{\code{numeric}. The standard error of the estimate.}
 
-\item{\code{ci_95}}{\code{numeric}. The 95% confidence interval (lower and upper bounds).}
+\item{\code{ci_95}}{\code{numeric}. The 95\% confidence interval (lower and upper bounds).}
 
-\item{\code{model_type}}{\code{character}. Description of the model used (e.g., "Single" or "Mixture").}
+\item{\code{model_type}}{\code{character}. Description of the model used (e.g.,
+"Single" or "Mixture").}
 }}
 

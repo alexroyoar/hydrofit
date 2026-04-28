@@ -100,8 +100,9 @@ setClass(
 #' @slot return_period \code{numeric}. The return period adjusted by frequency and scale.
 #' @slot estimate \code{numeric}. The point estimate of the quantile.
 #' @slot std_error \code{numeric}. The standard error of the estimate.
-#' @slot ci_95 \code{numeric}. The 95% confidence interval (lower and upper bounds).
-#' @slot model_type \code{character}. Description of the model used (e.g., "Single" or "Mixture").
+#' @slot ci_95 \code{numeric}. The 95\% confidence interval (lower and upper bounds).
+#' @slot model_type \code{character}. Description of the model used (e.g.,
+#' "Single" or "Mixture").
 #'
 setClass(
   "HydroQuantile",
@@ -123,12 +124,12 @@ setClass(
 #' A formal class to store the estimated return period for a specific
 #' rainfall magnitude, including uncertainty bounds.
 #'
-#' @slot threshold \code{numeric}. The rainfall magnitude used as input.
-#' @slot return_period \code{numeric}. The estimated return period (point estimate).
-#' @slot std_error \code{numeric}. Standard error of the RP via Delta Method.
-#' @slot ci_95 \code{numeric}. 95% confidence interval for the return period.
-#' @slot scale \code{character}. The time scale used (annual, monthly, daily).
-#' @slot model_type \code{character}. "Single Gamma" or "Mixture Gamma".
+#' @slot threshold `numeric`. The rainfall magnitude used as input.
+#' @slot return_period `numeric`. The estimated return period (point estimate).
+#' @slot std_error `numeric`. Standard error of the RP via Delta Method.
+#' @slot ci_95 `numeric`. 95\% confidence interval for the return period.
+#' @slot scale `character`. The time scale used (annual, monthly, daily).
+#' @slot model_type `character`. "Single Gamma" or "Mixture Gamma".
 #'
 setClass(
   "HydroInference",

@@ -290,12 +290,12 @@ returnPeriod <- function(fit, x, scale = c("annual", "monthly", "daily")) {
 #'
 #' @export
 checkModels <- function(x, ...) {
-  
+
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
   }
-  
+
   # Extract the threshold from the additional arguments, defaulting to 0.1 if not provided
   args <- list(...)
   thr <- if ("thr" %in% names(args))
@@ -448,24 +448,23 @@ decluster <- function(x, thr = 0.1, gap = 2) {
 #' Comprehensive Model Comparison for Rainfall Mixture Distributions
 #'
 #' @description
-#' This function performs a rigorous comparison between four candidate models 
-#' for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted 
-#' using both Empirical Characteristic Function (ECF) and Maximum Likelihood 
-#' Estimation (MLE) methods. Models are ranked based on their Information 
-#' Criteria (AIC) and goodness-of-fit.
+#' This function performs a rigorous comparison between four candidate models
+#' for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted
+#' using both Empirical Characteristic Function (ECF) and Maximum Likelihood
+#' Estimation (MLE) methods.
 #'
 #' @param x A numeric vector of daily rainfall observations.
-#' @param thr A non-negative numeric value representing the threshold below 
+#' @param thr A non-negative numeric value representing the threshold below
 #'   which observations are considered dry days. Default is 0.1.
 #'
 #' @details
-#' The function evaluates models by bringing them to a common ground: the 
-#' Likelihood domain. Even for ECF-based models, it calculates the 
-#' Log-Likelihood of the observed data given the estimated parameters. 
+#' The function evaluates models by bringing them to a common ground: the
+#' Likelihood domain. Even for ECF-based models, it calculates the
+#' Log-Likelihood of the observed data given the estimated parameters.
 #' It considers both the occurrence (Bernoulli) and the magnitude (Gamma/Mixture).
-#' 
-#' Complexity is penalized using the Akaike Information Criterion (AIC), 
-#' and the distance between the empirical and theoretical distributions 
+#'
+#' Complexity is penalized using the Akaike Information Criterion (AIC),
+#' and the distance between the empirical and theoretical distributions
 #' is measured via the Kolmogorov-Smirnov (KS) statistic.
 #'
 #' @return A data frame containing:
@@ -476,13 +475,13 @@ decluster <- function(x, thr = 0.1, gap = 2) {
 #'   \item \code{AIC}: Akaike Information Criterion.
 #'   \item \code{KS_Stat}: Kolmogorov-Smirnov distance.
 #'   \item \code{Converged}: Logical indicating if the optimizer converged.
-#'   \item \code{Weight}: Akaike Weights (relative probability of being the best 
+#'   \item \code{Weight}: Akaike Weights (relative probability of being the best
 #'   model).
 #' }
 #'
 #' @export
 compareModels <- function(x, thr = 0.1) {
-  
+
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -490,36 +489,36 @@ compareModels <- function(x, thr = 0.1) {
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-  
+
   suppressWarnings({
-  
+
   # Fit all four candidate models
   # ECF-based models (Frequency domain)
   m_s_ecf <- simpleFit(x, thr = thr)
   m_c_ecf <- complexFit(x, thr = thr)
-  
+
   # MLE-based models (Likelihood domain)
   m_s_mle <- simpleFitMLE(x, thr = thr)
   m_c_mle <- complexFitMLE(x, thr = thr)
-  
+
   fits <- list(
-    "ECF_Simple"  = m_s_ecf, 
-    "ECF_Complex" = m_c_ecf, 
-    "MLE_Simple"  = m_s_mle, 
+    "ECF_Simple"  = m_s_ecf,
+    "ECF_Complex" = m_c_ecf,
+    "MLE_Simple"  = m_s_mle,
     "MLE_Complex" = m_c_mle
   )
-  
+
   # Prepare data for evaluation (Wet days only)
   x.wet <- sort(x[x > thr & !is.na(x)])
   n.wet <- length(x.wet)
   n.total <- length(x[!is.na(x)])
-  
+
   # Define evaluation logic
   results <- lapply(names(fits), function(model_name) {
     obj <- fits[[model_name]]
     p_mag <- obj@magnitude_params
     p_occ <- obj@rain_prob
-    
+
     # Calculate Magnitude Likelihood (Common ground for all models)
     if (length(p_mag) == 2) {
       # Simple Gamma Magnitude
@@ -533,18 +532,18 @@ compareModels <- function(x, thr = 0.1) {
       cdfs <- biModalCDF(x.wet, p_mag)
       k <- 6 # w, a1, b1, a2, b2 + prob_rain
     }
-    
+
     # Global Log-Likelihood (Occurrence + Magnitude)
     # log(L) = sum(log(Bernoulli)) + sum(log(Gamma_Mixture))
     ll_occ <- (n.total - n.wet) * log(1 - p_occ) + n.wet * log(p_occ)
     ll_mag <- sum(log(pmax(dens, 1e-12))) # Numerical stability
     total_ll <- ll_occ + ll_mag
-    
+
     # Kolmogorov-Smirnov Statistic (Maximum vertical distance to ECDF)
     # Measures how well the model follows the empirical distribution curve
     ecdf_vals <- (1:n.wet) / n.wet
     ks_stat <- max(abs(ecdf_vals - cdfs))
-    
+
     data.frame(
       Model = model_name,
       K = k,
@@ -554,16 +553,16 @@ compareModels <- function(x, thr = 0.1) {
       Converged = obj@convergence
     )
   })
-  
+
   # Final table assembly and ranking
   res <- do.call(rbind, results)
-  
+
   # Calculate AIC Weights (Probability of being the best model)
   delta_aic <- res$AIC - min(res$AIC)
   res$Weight <- round(exp(-0.5 * delta_aic) / sum(exp(-0.5 * delta_aic)), 3)
-  
+
   })
-  
+
   # Sort by AIC (Lower is better)
   return(res)
 }
