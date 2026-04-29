@@ -135,14 +135,17 @@ To model precipitation, **hydrofit** follows a two-stage "hurdle" or "marginalis
 approach, separating the occurrence of rain from its intensity.
 
 ### 1. Occurrence Model (Bernoulli) {.unnumbered}
-The first step determines the probability of a "wet" day ($\rho$). This is modeled using a **Bernoulli distribution**:
+The first step determines the probability of a "wet" day ($\rho$). This is modeled 
+using a **Bernoulli distribution**:
    
 $$P(X > \text{thr}) = \rho$$
 
-Where `thr` is the user-defined threshold (default 0.1 mm) below which a day is considered dry.
+Where `thr` is the user-defined threshold (default 0.1 mm) below which a day is 
+considered dry.
 
 ### 2. Intensity Model (Gamma & ECF) {.unnumbered}
-For wet days, we model the rainfall magnitude ($x$). The core of the intensity model is the **Gamma distribution**, whose probability density function (PDF) is defined as:
+For wet days, we model the rainfall magnitude ($x$). The core of the intensity model 
+is the **Gamma distribution**, whose probability density function (PDF) is defined as:
 
 $$f(x | \alpha, \beta) = \frac{1}{\beta^\alpha \Gamma(\alpha)} x^{\alpha - 1} e^{-x/\beta}, \quad x > 0$$
 
@@ -154,9 +157,11 @@ Where:
 
 * $\Gamma(\alpha)$ is the Gamma function.
 
-While many packages use Maximum Likelihood Estimation (MLE), **hydrofit** implements estimation via the **Empirical Characteristic Function (ECF)**.
+While many packages use Maximum Likelihood Estimation (MLE), **hydrofit** implements 
+estimation via the **Empirical Characteristic Function (ECF)**.
 
-The Characteristic Function (CF) of a random variable is the Fourier transform of its PDF. For a Gamma distribution, the theoretical CF is:
+The Characteristic Function (CF) of a random variable is the Fourier transform of 
+its PDF. For a Gamma distribution, the theoretical CF is:
 
 $$\phi(t | \alpha, \beta) = (1 - i\beta t)^{-\alpha}$$
 
@@ -317,9 +322,100 @@ in capturing extreme events, as it can better capture the tail of the distributi
 
 # Spells Analysis
 
-This package also allows us to analyze the spells of dry and wet days. We can use 
-the *simulateRain* function to create a realistic synthetic series of wet and dry 
-spells to demonstrate the functionality of the package.
+## Methods
+Our package provides tools to analyze the discrete-time dynamics of rainfall, moving 
+beyond simple magnitudes to understand persistence and spatial coupling.
+
+## Univariate Spell Analysis: First-Order Markov Chains
+
+The function `analyzeSpells` treats rainfall as a stochastic process with two states: 
+**Dry (0)** and **Wet (1)**. We assume a first-order Markov property: the probability 
+of rain today depends only on whether it rained yesterday.
+
+### Transition Probabilities {.unnumbered}
+
+The dynamics are governed by the transition matrix $P$:
+
+$$P = \begin{pmatrix} p_{00} & p_{01} \\ p_{10} & p_{11} \end{pmatrix} = \begin{pmatrix} 1-p_{01} & p_{01} \\ 1-p_{11} & p_{11} \end{pmatrix}$$
+
+Where:
+
+* $p_{01}$ is the probability of a **Dry $\rightarrow$ Wet** transition (start of 
+a wet spell).
+
+* $p_{11}$ is the probability of a **Wet $\rightarrow$ Wet** transition (persistence 
+of a wet spell).
+
+
+
+### Theoretical Spell Properties {.unnumbered}
+
+Under this model, the length of dry and wet spells follows a **Geometric Distribution**. 
+The theoretical mean lengths ($E[L]$) and variances ($Var[L]$) are calculated as 
+follows:
+
+* **Dry Spells:**
+  $$E[L_{dry}] = \frac{1}{p_{01}}$$
+  $$Var[L_{dry}] = \frac{1-p_{01}}{p_{01}^2}$$
+
+* **Wet Spells:**
+  $$E[L_{wet}] = \frac{1}{1-p_{11}}$$
+  $$Var[L_{wet}] = \frac{p_{11}}{(1-p_{11})^2}$$
+  
+## Bivariate Spatial Analysis: The CPI Index
+
+The `jointSpells` function performs a joint spatial analysis of rainfall occurrence 
+between two meteorological stations. This is essential to determine if rainfall 
+events are regional (affecting both stations) or localized.
+
+Each day is categorized into one of four joint spatial states:
+* **DD**: Both stations are Dry.
+* **WW**: Both stations are Wet (Coincidence).
+* **WD**: Station A is Wet, Station B is Dry.
+* **DW**: Station A is Dry, Station B is Wet.
+
+### Spatial Transition Matrix
+
+The function estimates a $4 \times 4$ transition matrix where each cell represents 
+the probability of moving from a joint state today ($t$) to another joint state 
+tomorrow ($t+1$):
+
+$$P = P(State_{t+1} | State_{t})$$
+
+This matrix captures the persistent nature of spatial rainfall patterns, such as 
+the probability that if both stations are raining today, they will both continue 
+to rain tomorrow ($P(WW \rightarrow WW)$).
+
+
+
+### Normalized Coincidence Probability Index (CPI) {.unnumbered}
+
+To quantify spatial coupling, we compare the observed probability of joint rainfall 
+($P_{obs}$) with the probability expected under spatial independence 
+($P_{exp} = P_A \times P_B$). 
+
+To make the index comparable across different climates, we normalize it using the 
+**Fréchet-Hoeffding bounds**, which define the maximum and minimum possible joint 
+probabilities given the individual probabilities of each station:
+
+1. **Positive Association ($P_{obs} \ge P_{exp}$):**
+   $$CPI = \frac{P_{obs} - P_{exp}}{\min(P_A, P_B) - P_{exp}}$$
+
+2. **Negative Association ($P_{obs} < P_{exp}$):**
+   $$CPI = \frac{P_{obs} - P_{exp}}{P_{exp} - \max(0, P_A + P_B - 1)}$$
+
+The **CPI** provides a clear diagnostic of spatial behavior:
+
+* **CPI $\to$ 1**: Strong spatial clustering (e.g., large-scale frontal systems).
+
+* **CPI $\to$ 0**: Spatial independence (e.g., random convective storms).
+
+* **CPI $\to$ -1**: Spatial exclusion (e.g., highly localized or moving storm cells).
+  
+## Implementation
+
+We can use the *simulateRain* function to create a realistic synthetic precipitations 
+series to demonstrate the functionality of the package.
 
 ```{r}
 set.seed(123) # for reproducibility
@@ -375,19 +471,21 @@ fit.y
 ```
 
 The output shows, in the "transitions" slot the transition matrix for the Markov Chain, 
-which represents the estimated probabilities of transitioning between dry ($\pi_0$) 
-and wet ($\pi_1$) days.
+which represents the estimated probabilities of transitioning between dry ($p_0$) 
+and wet ($p_1$) days.
 The rest of slots shows the average and the variance duration and the of each type 
 of spell (dry and wet), computed using a geometric  distribution. 
 
-Throughout the *plotTransitionMatrix* function, we can visualize the transition probabilities of the Markov Chain for a fitted series.
+Throughout the *plotTransitionMatrix* function, we can visualize the transition 
+probabilities of the Markov Chain for a fitted series.
 
 ```{r}
 # Plot the transition matrix of the second series
 plotTransitionMatrix(fit.y)
 ```
 
-We can also visualize the spell model by plotting the results using the *plotSpells* function.
+We can also visualize the spell model by plotting the results using the *plotSpells* 
+function.
 ```{r}
 # Plot the spell model fit for the first series
 plotSpells(fit.x)
@@ -398,15 +496,15 @@ The right plot shows the probabilty of a dry or a wet spell of a given duration,
 which is computed using the geometric distribution with the estimated parameters.
 
 The package also allows us to analyze the relationship of the spell properties 
-between two series using *jointSpells* function, which computes a $4x4$ transition 
+between two series using *jointSpells* function, which computes a $4 \times 4$ transition 
 matrix that represents the probabilities of transitioning between the four possible
 states (dry-dry, dry-wet, wet-dry, wet-wet). 
 The function returns also the *CPI* (Concordance Probability Index), which is a 
 normalized measure of the agreement between the relationship of the observed probabilty 
-($P_o$) of a storm occurrence between the two series compared with the expected 
+($P_{obs}$) of a storm occurrence between the two series compared with the expected 
 probability ($P_e$) if they were independent. The CPI ranges from -1 to 1, where a 
 value of 1 indicates perfect agreement, -1 a perfect disagreement and a value of 
-0 indicates that both series are completely independent ($P_o = P_e = P_x \times P_y$).
+0 indicates that both series are completely independent ($P_{obs} = P_e = P_x \times P_y$).
 
 ```{r}
 # Analyze the joint spells between the two series
