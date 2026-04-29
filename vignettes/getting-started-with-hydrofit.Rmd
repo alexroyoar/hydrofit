@@ -170,6 +170,7 @@ To estimate the parameters, we minimize the discrepancy between the theoretical 
 $$\min_{\theta} \ln \left( \frac{1}{K} \sum_{k=1}^K | \hat{\phi}_n(t_k) - \phi(t_k | \theta) |^2 + \epsilon \right)$$
 
 Where:
+
 * $| \cdot |^2$ denotes the squared modulus in the complex plane.
 
 * $K$ is the number of points in the frequency grid ($t$).
@@ -186,7 +187,7 @@ The package provides two main fitting functions:
 
 $$f(x | \theta) = w \cdot f_1(x | \alpha_1, \beta_1) + (1 - w) \cdot f_2(x | \alpha_2, \beta_2)$$
 
-### Alternative Estimation: Maximum Likelihood (MLE) {.unnumbered}
+### 3. Alternative Estimation: Maximum Likelihood (MLE) {.unnumbered}
 
 While ECF optimization is a distinctive feature of **hydrofit**, the package also provides the option to use **Maximum Likelihood Estimation (MLE)**. This is the classical approach for parameter estimation, finding the values that maximize the probability of the observed data.
 
@@ -369,9 +370,13 @@ between two meteorological stations. This is essential to determine if rainfall
 events are regional (affecting both stations) or localized.
 
 Each day is categorized into one of four joint spatial states:
+
 * **DD**: Both stations are Dry.
+
 * **WW**: Both stations are Wet (Coincidence).
+
 * **WD**: Station A is Wet, Station B is Dry.
+
 * **DW**: Station A is Dry, Station B is Wet.
 
 ### Spatial Transition Matrix
@@ -384,7 +389,7 @@ $$P = P(State_{t+1} | State_{t})$$
 
 This matrix captures the persistent nature of spatial rainfall patterns, such as 
 the probability that if both stations are raining today, they will both continue 
-to rain tomorrow ($P(WW \rightarrow WW)$).
+to rain tomorrow $$P(WW \rightarrow WW)$$.
 
 
 
