@@ -143,7 +143,7 @@ $$P(X > \text{thr}) = \rho$$
 Where `thr` is the user-defined threshold (default 0.1 mm) below which a day is 
 considered dry.
 
-### 2. Intensity Model (Gamma & ECF) {.unnumbered}
+### 2. Intensity Model (Gamma & ECF) {.unnumbered #model-intensity}
 For wet days, we model the rainfall magnitude ($x$). The core of the intensity model 
 is the **Gamma distribution**, whose probability density function (PDF) is defined as:
 
@@ -574,6 +574,53 @@ using the fitted models. We can use the `Quantile()` function to estimate the qu
 for a given return period at a 95% confidence level. To compute the confidence 
 intervals (CI), the function uses the **Delta Method** to propagate the uncertainty 
 of the estimated parameters.
+
+This package allows for the estimation of return levels for extreme rainfall events using the fitted models. The `Quantile()` function estimates quantiles for a given return period at a 95% confidence level. To compute the confidence intervals (CI), the function employs the **Delta Method** to propagate the uncertainty of the estimated parameters.
+
+## Methods
+
+This package utilizes a Poisson process framework to model extreme event occurrences, 
+combining rainfall frequency with magnitude models based on the Gamma distribution.
+
+### 1. Magnitude-Frequency Process {.unnumbered}
+For a given return period $T$ (at a specific temporal scale), the associated cumulative 
+probability $p$ is calculated using the Poisson approximation:
+
+$$p = \exp\left( -\frac{1}{T \cdot \lambda_{scale}} \right)$$
+
+Where $\lambda_{scale}$ represents the average frequency of rainfall events within the 
+selected scale (e.g., $\lambda_{annual} = P(wet\_day) \cdot 365.25$).
+
+### 2. Magnitude Models (CDF) {.unnumbered}
+The probability that an event does not exceed a magnitude $x$ is defined according to the 
+detected model:
+
+*   **Single Gamma:**
+    The cumulative distribution function (CDF) is given by:
+    $$F(x|\alpha, \beta) = \frac{1}{\Gamma(\alpha)} \gamma\left(\alpha, \frac{x}{\beta}\right)$$
+
+*   **Mixture Gamma:**
+    For complex regimes, a weighted combination of two Gamma distributions is used:
+    $$F(x|w, \alpha_1, \beta_1, \alpha_2, \beta_2) = w \cdot F_1(x|\alpha_1, \beta_1) + (1-w) \cdot F_2(x|\alpha_2, \beta_2)$$
+
+Where $w$ is the mixing weight for the first component. Both PDFs (single and mixture) 
+follow the definition given in [previous sections](#model-intensity).
+
+### 3. Uncertainty Propagation (Delta Method) {.unnumbered}
+To estimate the standard error of a quantile $\hat{x}_p$ or a return period $\hat{T}$, we 
+apply the Delta Method. If $\hat{\theta}$ is the vector of estimated parameters and $\Sigma$ 
+is the variance-covariance matrix, the variance of the estimated function $g(\theta)$ is 
+approximated by:
+
+$$\text{Var}(g(\hat{\theta})) \approx \nabla g(\hat{\theta})^T \cdot \Sigma \cdot \nabla g(\hat{\theta})$$
+
+Where $\nabla g(\hat{\theta})$ is the gradient of the function (quantile or return period) 
+with respect to the parameters, calculated numerically via the `numDeriv` package. The 95% 
+confidence intervals are then constructed assuming asymptotic normality:
+
+$$CI_{95\%} = g(\hat{\theta}) \pm 1.96 \cdot \sqrt{\text{Var}(g(\hat{\theta}))}$$
+
+---
 
 ### Independence and De-clustering {.unnumbered}
 
