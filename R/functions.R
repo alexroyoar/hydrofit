@@ -127,11 +127,11 @@ Quantile <- function(fit, p = 0.95, scale = c("annual", "monthly", "daily")) {
   # Return the results
   res <- new(
     "HydroQuantile",
-    probability = p,
+    cum_prob = p,
     return_period = rp,
     estimate = qq,
     std_error = se_q,
-    ci_95 = c(low = qq - 1.96 * se_q, high = qq + 1.96 * se_q),
+    ci_95 = c(low = max(0, qq - 1.96 * se_q), high = qq + 1.96 * se_q),
     model_type = ifelse(npars == 5, "Mixture Gamma", "Single Gamma")
   )
 

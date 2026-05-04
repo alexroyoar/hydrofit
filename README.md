@@ -29,6 +29,9 @@ Gamma distributions to rainfall data, accounting for both occurrence
 - **Simulation**: Generate synthetic rainfall data with user-defined
   parameters.
 
+- **Data**: Provide an example dataset from Spain for testing and
+  demonstration.
+
 ## Installation
 
 You can install the development version of **hydrofit** from
@@ -65,6 +68,7 @@ comp <- checkModels(xdat, thr = 0.1)
 print(comp)
 
 # Fit a simple model for the example
+xdat <- decluster(xdat) # Decluster to get independent events (necessary only for EVA)
 fit <- simpleFit(xdat, thr = 0.1)
 
 # Calculate the 100-year return level (Annual scale)
