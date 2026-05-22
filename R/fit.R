@@ -442,8 +442,8 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
 
   # Method of moments for Gamma(shape, scale)
   alpha0 <- mu^2 / sig2
-  beta0  <- mu / sig2
-
+  beta0  <- sig2 / mu
+  
   # Initial estimate for rain probability (Bernoulli part)
   p0 <- mean(x > thr)
 
