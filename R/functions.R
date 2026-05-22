@@ -566,3 +566,123 @@ compareModels <- function(x, thr = 0.1) {
   # Sort by AIC (Lower is better)
   return(res)
 }
+
+#' Comprehensive Model Comparison for Rainfall Mixture Distributions
+#'
+#' @description
+#' This function performs a rigorous comparison between four candidate models
+#' for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted
+#' using both Empirical Characteristic Function (ECF) and Maximum Likelihood
+#' Estimation (MLE) methods.
+#'
+#' @param x A numeric vector of daily rainfall observations.
+#' @param thr A non-negative numeric value representing the threshold below
+#'    which observations are considered dry days. Default is 0.1.
+#'
+#' @return A data frame containing global goodness-of-fit metrics and the
+#'    RMSE for extreme upper-tail percentiles (P90-P99).
+#'
+#' @export
+compareModels2 <- function(x, thr = 0.1) {
+  
+  # Input checks
+  if (!is.numeric(x)) {
+    stop("x must be a numeric vector.")
+  }
+  if (thr < 0) {
+    stop("Threshold must be non-negative.")
+  }
+  
+  suppressWarnings({
+    
+    # Fit all four candidate models
+    # ECF-based models (Frequency domain)
+    m_s_ecf <- simpleFit(x, thr = thr)
+    m_c_ecf <- complexFit(x, thr = thr)
+    
+    # MLE-based models (Likelihood domain)
+    m_s_mle <- simpleFitMLE(x, thr = thr)
+    m_c_mle <- complexFitMLE(x, thr = thr)
+    
+    fits <- list(
+      "ECF_Simple"  = m_s_ecf,
+      "ECF_Complex" = m_c_ecf,
+      "MLE_Simple"  = m_s_mle,
+      "MLE_Complex" = m_c_mle
+    )
+    
+    # Prepare data for evaluation (Wet days only)
+    x.wet <- sort(x[x > thr & !is.na(x)])
+    n.wet <- length(x.wet)
+    n.total <- length(x[!is.na(x)])
+    
+    # Para asegurar que la simulación de extremos sea reproducible al comparar
+    set.seed(42)
+    
+    # Define evaluation logic
+    results <- lapply(names(fits), function(model_name) {
+      obj <- fits[[model_name]]
+      p_mag <- obj@magnitude_params
+      p_occ <- obj@rain_prob
+      
+      # Calculate Magnitude Likelihood & Generate Predictions for Extremes
+      if (length(p_mag) == 2) {
+        # --- SIMPLE GAMMA MODEL ---
+        dens <- dgamma(x.wet, shape = p_mag["shape"], scale = p_mag["scale"])
+        cdfs <- gammaCDF(x.wet, p_mag)
+        k <- 3 # shape, scale + prob_rain
+        
+        # Simulación de observaciones para extremes.rmse
+        x.pre <- rgamma(n.wet, shape = p_mag["shape"], scale = p_mag["scale"])
+        
+      } else {
+        # --- DOUBLE GAMMA MIXTURE MODEL ---
+        dens <- p_mag["w"] * dgamma(x.wet, p_mag["alpha1"], scale = p_mag["beta1"]) +
+          (1 - p_mag["w"]) * dgamma(x.wet, p_mag["alpha2"], scale = p_mag["beta2"])
+        cdfs <- biModalCDF(x.wet, p_mag)
+        k <- 6 # w, a1, b1, a2, b2 + prob_rain
+        
+        # Simulación de observaciones para la mixtura:
+        # 1. Decidimos a qué componente pertenece cada dato según el peso 'w'
+        comp_selector <- rbinom(n.wet, size = 1, prob = p_mag["w"])
+        # 2. Simulamos de la Gamma 1 o de la Gamma 2 según el selector
+        x.pre <- ifelse(comp_selector == 1,
+                        rgamma(n.wet, shape = p_mag["alpha1"], scale = p_mag["beta1"]),
+                        rgamma(n.wet, shape = p_mag["alpha2"], scale = p_mag["beta2"]))
+      }
+      
+      # Global Log-Likelihood (Occurrence + Magnitude)
+      ll_occ <- (n.total - n.wet) * log(1 - p_occ) + n.wet * log(p_occ)
+      ll_mag <- sum(log(pmax(dens, 1e-12))) 
+      total_ll <- ll_occ + ll_mag
+      
+      # Kolmogorov-Smirnov Statistic
+      ecdf_vals <- (1:n.wet) / n.wet
+      ks_stat <- max(abs(ecdf_vals - cdfs))
+      
+      # Calcular el RMSE de extremos usando tu función externa
+      rmse_extremos <- extremes.rmse(obs = x.wet, pre = x.pre)
+      
+      data.frame(
+        Model     = model_name,
+        K         = k,
+        LogLik    = round(total_ll, 2),
+        AIC       = round(2 * k - 2 * total_ll, 2),
+        KS_Stat   = round(ks_stat, 4),
+        RMSE_P90_P99 = rmse_extremos, # <--- ¡Tu nueva métrica aquí!
+        Converged = obj@convergence
+      )
+    })
+    
+    # Final table assembly and ranking
+    res <- do.call(rbind, results)
+    
+    # Calculate AIC Weights
+    delta_aic <- res$AIC - min(res$AIC)
+    res$Weight <- round(exp(-0.5 * delta_aic) / sum(exp(-0.5 * delta_aic)), 3)
+    
+  })
+  
+  # Return the summary table
+  return(res)
+}

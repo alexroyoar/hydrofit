@@ -666,3 +666,67 @@ rp.mapping <- function(params, thr, lam) {
   rp <- -1 / (lam * log(p))
   return(rp)
 }
+
+
+#' Root Mean Squared Error for Extreme Upper-Tail Quantiles
+#'
+#' @description
+#' Computes the Root Mean Squared Error (RMSE) between the upper-tail quantiles
+#' (from the 90th to the 100th percentile) of observed and predicted/simulated 
+#' datasets. This metric isolates and evaluates model performance specifically 
+#' for extreme events.
+#'
+#' @details
+#' The function extracts sample quantiles for both the \code{obs} and \code{pre} 
+#' vectors across a dense grid of probabilities from 0.90 to 0.99 with an increment 
+#' of 0.005. The RMSE is then calculated over these paired quantile values.
+#'
+#' This approach is highly valuable in hydrology, as a model might exhibit a good
+#' overall fit (e.g., low Kolmogorov-Smirnov statistic) but fail catastrophically
+#' when simulating heavy or torrential rainfall events.
+#'
+#' @param obs A numeric vector of observed rainfall data (wet days only).
+#' @param pre A numeric vector of predicted or simulated rainfall data. Must have
+#'   the exact same length as \code{obs}.
+#'
+#' @return A single numeric value representing the upper-tail quantile RMSE,
+#'   rounded to three decimal places.
+#'
+#' @seealso \code{\link{compareModels}}
+#'
+#' @examples
+#' # Generate dummy observed and predicted data
+#' set.seed(123)
+#' observed <- rgamma(100, shape = 2, scale = 5)
+#' predicted <- rgamma(100, shape = 1.8, scale = 5.2)
+#'
+#' # Calculate the extreme RMSE
+#' rmse <- extremes.rmse(obs = observed, pre = predicted)
+#' print(rmse)
+extremes.rmse <- function(obs, pre) {
+  # input checks
+  if (length(obs) != length(pre)) {
+    stop("Observed and predicted vectors must have the same length.")
+  }
+  
+  # Percentiles to evaluate the RMSE at (e.g., 90th to 100th percentile)
+  perc <- seq(0.9, 1, by = 0.005)
+  
+  # Initialize vectors to store quantiles for observed and predicted data
+  obsq <- c()
+  preq <- c()
+  for (i in perc) {
+    # Calculate the quantiles for observed and predicted data at the current percentile
+    q.obs <- quantile(obs, probs = i, na.rm = TRUE)
+    q.pre <- quantile(pre, probs = i, na.rm = TRUE)
+    
+    # Append the quantiles to the respective vectors
+    obsq <- c(obsq, q.obs)
+    preq <- c(preq, q.pre)
+  }
+  
+  # Calculate the quantiles for observed and predicted data
+  rmse <- sqrt(mean((obsq - preq)^2, na.rm = TRUE))
+  
+  return(round(rmse, 3))
+}
