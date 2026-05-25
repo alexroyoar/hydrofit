@@ -29,7 +29,7 @@ Gamma distributions to rainfall data, accounting for both occurrence
 - **Simulation**: Generate synthetic rainfall data with user-defined
   parameters.
 
-- **Data**: Provide an example dataset from Spain for testing and
+- **Pluvio**: Provide an example dataset from Spain for testing and
   demonstration.
 
 ## Installation

@@ -28,7 +28,7 @@ propagation.
 
 * **Simulation**: Generate synthetic rainfall data with user-defined parameters.
 
-* **Data**: Provide an example dataset from Spain for testing and demonstration.
+* **Pluvio**: Provide an example dataset from Spain for testing and demonstration.
 
 ## Installation
 
