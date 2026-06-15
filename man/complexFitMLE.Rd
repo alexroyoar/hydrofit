@@ -4,7 +4,7 @@
 \alias{complexFitMLE}
 \title{Maximum Likelihood Estimation for a Bernoulli–Gamma Mixture Model}
 \usage{
-complexFitMLE(x, thr = 0.1, na.rm = TRUE)
+complexFitMLE(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE)
 }
 \arguments{
 \item{x}{Numeric vector of rainfall observations.}
@@ -12,6 +12,9 @@ complexFitMLE(x, thr = 0.1, na.rm = TRUE)
 \item{thr}{Numeric threshold below which observations are treated as dry days.}
 
 \item{na.rm}{Logical. If \code{TRUE}, missing values are removed.}
+
+\item{use.decluster}{Logical. If TRUE, applies a simple de-clustering by keeping
+only the maximum value in each cluster of consecutive wet days. Default is FALSE.}
 }
 \value{
 An object of class \code{HydroFit} containing:

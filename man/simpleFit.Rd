@@ -4,7 +4,13 @@
 \alias{simpleFit}
 \title{Fit a Gamma-Bernoulli Mixture Model for Rainfall Data}
 \usage{
-simpleFit(x, thr = 0.1, conf.method = c("bootstrap", "sandwich"), na.rm = TRUE)
+simpleFit(
+  x,
+  thr = 0.1,
+  conf.method = c("bootstrap", "sandwich"),
+  na.rm = TRUE,
+  use.decluster = FALSE
+)
 }
 \arguments{
 \item{x}{A numeric vector representing daily rainfall observations.}
@@ -17,6 +23,9 @@ parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
 "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".}
 
 \item{na.rm}{Logical. If missing values should be ignored. Default is TRUE.}
+
+\item{use.decluster}{Logical. If TRUE, applies a simple de-clustering by keeping
+only the maximum value in each cluster of consecutive wet days. Default is FALSE.}
 }
 \value{
 A list containing:

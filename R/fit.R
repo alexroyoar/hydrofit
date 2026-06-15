@@ -14,6 +14,8 @@
 #' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
 #' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
+#' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
+#' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
 #'
 #' @details
 #' The estimation process follows two steps:
@@ -53,7 +55,8 @@
 simpleFit <- function(x,
                       thr = 0.1,
                       conf.method = c("bootstrap", "sandwich"),
-                      na.rm = TRUE) {
+                      na.rm = TRUE,
+                      use.decluster = FALSE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -71,13 +74,25 @@ simpleFit <- function(x,
   }
 
   # Mixture: Separation of occurrence (Bernoulli) and magnitude (Gamma)
-  magnitude <- x[x > thr]
+  wet.days <- x[x > thr]
   n <- length(x)
-  n.magnitude <- length(magnitude)
+  n.magnitude <- length(wet.days)
 
   # Probability of rainfall occurrence (p) is estimated as the proportion
   # of non-zero (or above threshold) entries
   p_rain <- n.magnitude / n
+
+  # De-clustering (optional): If decluster is provided, apply a simple de-clustering
+  if (use.decluster) {
+    # if TRUE, we apply a simple de-clustering by keeping only the maximum value
+    # in each cluster of consecutive wet days
+    x.dec <- decluster(x, thr = thr)
+    # Extract the magnitudes of the de-clustered wet days
+    magnitude <- x.dec[x.dec > thr]
+  } else {
+    # if FALSE, we use all the wet days without de-clustering
+    magnitude <- wet.days
+  }
 
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
@@ -181,6 +196,8 @@ simpleFit <- function(x,
 #' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
 #' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
+#' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
+#' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
 #'
 #' @details
 #' The function follows a two-stage estimation:
@@ -216,7 +233,8 @@ simpleFit <- function(x,
 complexFit <- function(x,
                        thr = 0.1,
                        conf.method = c("bootstrap", "sandwich"),
-                       na.rm = TRUE) {
+                       na.rm = TRUE,
+                       use.decluster = FALSE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -233,19 +251,31 @@ complexFit <- function(x,
     x <- x[!is.na(x)]
   }
 
-  # First Mixture: Separation of occurrence (Bernoulli) and magnitude (double Gamma)
-  magnitude <- x[x > thr]
-  n  <- length(x)
-  n.magnitude <- length(magnitude)
+  # Mixture: Separation of occurrence (Bernoulli) and magnitude (Gamma)
+  wet.days <- x[x > thr]
+  n <- length(x)
+  n.magnitude <- length(wet.days)
+
+  # Probability of rainfall occurrence (p) is estimated as the proportion
+  # of non-zero (or above threshold) entries
+  p_rain <- n.magnitude / n
+
+  # De-clustering (optional): If decluster is provided, apply a simple de-clustering
+  if (use.decluster) {
+    # if TRUE, we apply a simple de-clustering by keeping only the maximum value
+    # in each cluster of consecutive wet days
+    x.dec <- decluster(x, thr = thr)
+    # Extract the magnitudes of the de-clustered wet days
+    magnitude <- x.dec[x.dec > thr]
+  } else {
+    # if FALSE, we use all the wet days without de-clustering
+    magnitude <- wet.days
+  }
 
   # Extract moments for initialization
   mu  <- mean(magnitude)
   sig2 <- var(magnitude)
   magnitude.scal <- magnitude / mu
-
-  # Probability of rainfall occurrence (p) is estimated as the proportion
-  # of non-zero (or above threshold) entries
-  p_rain <- n.magnitude / n
 
   # Selection of t values: smaller t values are more stable for estimation
   # t.grid <- seq(0.1, 1.5, length.out = 15)
@@ -376,6 +406,8 @@ complexFit <- function(x,
 #' @param x Numeric vector of rainfall observations.
 #' @param thr Numeric threshold below which observations are treated as dry days.
 #' @param na.rm Logical. If \code{TRUE}, missing values are removed.
+#' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
+#' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
 #'
 #' @return An object of class \code{HydroFit} containing:
 #' \itemize{
@@ -415,7 +447,7 @@ complexFit <- function(x,
 #' }
 #'
 #' @export
-simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
+simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
 
   # Input checks
   if (!is.numeric(x)) {
@@ -426,15 +458,33 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
   }
 
   # Remove missing values if requested
-  if (na.rm)
+  if (na.rm) {
     x <- x[!is.na(x)]
+  }
 
-  # Extract positive (rainfall) observations above threshold
-  x.idx <- x[x > thr]
+  # Occurrence: Extract original positive observations above threshold
+  wet.days <- x[x > thr]
+
+  # Initial estimate for rain probability (Bernoulli part) using full series
+  p0 <- mean(x > thr)
+
+  # Avoid boundary values (0 or 1) for numerical stability
+  p0 <- min(max(p0, 1e-6), 1 - 1e-6)
+
+  # Magnitude: Apply optional extreme value declustering filter
+  if (use.decluster) {
+    # If TRUE, apply runs-method declustering on the original series
+    x.dec <- decluster(x, thr = thr)
+    # Retain only the independent storm peak values
+    magnitude <- x.dec[x.dec > thr]
+  } else {
+    # If FALSE, use all available wet days without filtering
+    magnitude <- wet.days
+  }
 
   # Initial parameter estimation using method of moments
-  mu <- mean(x.idx)
-  sig2 <- var(x.idx)
+  mu <- mean(magnitude)
+  sig2 <- var(magnitude)
 
   # Avoid zero variance (numerical stability)
   if (sig2 == 0)
@@ -443,7 +493,7 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
   # Method of moments for Gamma(shape, scale)
   alpha0 <- mu^2 / sig2
   beta0  <- sig2 / mu
-  
+
   # Initial estimate for rain probability (Bernoulli part)
   p0 <- mean(x > thr)
 
@@ -543,6 +593,8 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
 #' @param x Numeric vector of rainfall observations.
 #' @param thr Numeric threshold below which observations are treated as dry days.
 #' @param na.rm Logical. If \code{TRUE}, missing values are removed.
+#' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
+#' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
 #'
 #' @return An object of class \code{HydroFit} containing:
 #' \itemize{
@@ -582,7 +634,7 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
 #' }
 #'
 #' @export
-complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
+complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
 
   # Input checks
   if (!is.numeric(x)) {
@@ -593,15 +645,33 @@ complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE) {
   }
 
   # Remove missing values if requested
-  if (na.rm)
+  if (na.rm) {
     x <- x[!is.na(x)]
+  }
 
-  # Extract positive (rainfall) observations above threshold
-  x.idx <- x[x > thr]
+  # Occurrence: Extract original positive observations above threshold
+  wet.days <- x[x > thr]
+
+  # Initial estimate for rain probability (Bernoulli part) using full series
+  p0 <- mean(x > thr)
+
+  # Avoid boundary values (0 or 1) for numerical stability
+  p0 <- min(max(p0, 1e-6), 1 - 1e-6)
+
+  # Magnitude: Apply optional extreme value declustering filter
+  if (use.decluster) {
+    # If TRUE, apply runs-method declustering on the original series
+    x.dec <- decluster(x, thr = thr)
+    # Retain only the independent storm peak values
+    magnitude <- x.dec[x.dec > thr]
+  } else {
+    # If FALSE, use all available wet days without filtering
+    magnitude <- wet.days
+  }
 
   # Initial parameter estimation using method of moments
-  mu <- mean(x.idx)
-  sig2 <- var(x.idx)
+  mu <- mean(magnitude)
+  sig2 <- var(magnitude)
 
   # Avoid zero variance (numerical stability)
   if (sig2 == 0)

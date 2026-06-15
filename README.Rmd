@@ -65,8 +65,8 @@ comp <- checkModels(xdat, thr = 0.1)
 print(comp)
 
 # Fit a simple model for the example
-xdat <- decluster(xdat) # Decluster to get independent events (necessary only for EVA)
-fit <- simpleFit(xdat, thr = 0.1)
+# Decluster to get independent events (necessary only for EVA)
+fit <- simpleFit(xdat, thr = 0.1, use.decluster = TRUE)
 
 # Calculate the 100-year return level (Annual scale)
 p100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")

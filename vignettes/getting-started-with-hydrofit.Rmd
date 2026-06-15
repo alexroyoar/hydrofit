@@ -646,7 +646,9 @@ To ensure consistency, we recommend a three-step workflow:
 
 1. **De-cluster the series** (optional but recommended): Use `decluster` to extract 
 independent storm peaks. This ensures that the rainfall frequency ($\lambda$) 
-correctly represents independent events per year.
+correctly represents independent events per year. `decluster()` can be applied 
+directly within the fitting functions (e.g., `simpleFit()`) by setting 
+`use.decluster = TRUE`. 
 
 2. **Calculate cumulative probability**: Use the `cumprob()` function to translate 
 a return period (e.g., 100 years) into the appropriate cumulative probability ($p$). 
@@ -661,13 +663,10 @@ synchronized.
 For example, to estimate the return level for a 100-year return period, we can do 
 the following:
 ```{r}
-# Decluster the series to retain only independent storm peaks
-xdat$x <- decluster(xdat$x, gap = 2)
-xdat$y <- decluster(xdat$y, gap = 2)
-
 # Calculate the cumulative probability for a 100-year return period
-fit1 <- complexFit(xdat$x)
-fit2 <- complexFit(xdat$y)
+# Decluster the series to retain only independent storm peaks
+fit1 <- complexFit(xdat$x, use.decluster = TRUE)
+fit2 <- complexFit(xdat$y, use.decluster = TRUE)
 px <- cumprob(rain_prob = fit1@rain_prob, rp = 100)
 py <- cumprob(rain_prob = fit2@rain_prob, rp = 100)
 
