@@ -27,10 +27,12 @@ setClass("HydroBase", slots = c(n = "numeric"))
 #'   (e.g., mixture weights and Gamma distribution parameters).
 #' @slot se_params Numeric vector or NULL. Standard errors of the estimated parameters.
 #'   May be \code{NULL} if standard errors are not computed.
+#' @slot vcov Matrix or NULL. Variance-covariance matrix of estimated parameters.
 #' @slot fitted_error Numeric. Value of the objective function at the optimum.
 #' @slot convergence Logical. Indicates whether the optimization converged successfully.
 #'
 #' @seealso \code{\link{complexFit}}
+#' @aliases HydroFit
 #'
 setClass(
   "HydroFit",
@@ -103,6 +105,7 @@ setClass(
 #' @slot ci_95 \code{numeric}. The 95\% confidence interval (lower and upper bounds).
 #' @slot model_type \code{character}. Description of the model used (e.g.,
 #' "Single" or "Mixture").
+#' @aliases HydroQuantile
 #'
 setClass(
   "HydroQuantile",
@@ -130,6 +133,7 @@ setClass(
 #' @slot ci_95 `numeric`. 95\% confidence interval for the return period.
 #' @slot scale `character`. The time scale used (annual, monthly, daily).
 #' @slot model_type `character`. "Single Gamma" or "Mixture Gamma".
+#' @aliases InferenceRP
 #'
 setClass(
   "HydroInference",
@@ -330,7 +334,6 @@ setMethod("plot", signature(x = "HydroFit", y = "numeric"),
 #' parameters from a fitted \code{HydroFit} model object.
 #'
 #' @param object An object of class \code{HydroFit}.
-#' @param ... Additional arguments (currently not used).
 #'
 #' @details
 #' The variance-covariance matrix is typically computed during the optimization 
@@ -352,11 +355,11 @@ setMethod("vcov", "HydroFit", function(object) object@vcov)
 #' Summary for HydroFit Objects
 #'
 #' @param object An object of class \code{HydroFit}.
-#' @param ... Additional arguments (not used).
+#' @param ... Additional arguments (currently not used).
 #'
 #' @return An object of class \code{summary.HydroFit} containing a table of 
 #' coefficients, standard errors, z-values, and p-values.
-setMethod("summary", "HydroFit", function(object) {
+setMethod("summary", "HydroFit", function(object, ...) {
   
   # Extraer parámetros y errores
   params <- object@magnitude_params
@@ -418,7 +421,7 @@ setMethod("summary", "HydroFit", function(object) {
 #' @examples
 #' # Assuming 'spell_obj' is a Spells object
 #' # summary(spell_obj)
-setMethod("summary", "Spells", function(object) {
+setMethod("summary", "Spells", function(object, ...) {
   # Compute persistence probabilities from the transition matrix
   persistence_dry <- object@transitions[1, 1]
   persistence_wet <- object@transitions[2, 2]
@@ -471,7 +474,7 @@ setMethod("summary", "Spells", function(object) {
 #' @examples
 #' # Assuming 'joint_obj' is a JointSpells object
 #' # summary(joint_obj)
-setMethod("summary", "JointSpells", function(object) {
+setMethod("summary", "JointSpells", function(object, ...) {
   # Classify the spatial dependence level based on CPI thresholds
   dep_level <- cut(object@cpi, 
                    breaks = c(-Inf, 0.2, 0.5, 0.8, Inf), 
@@ -517,7 +520,7 @@ setMethod("summary", "JointSpells", function(object) {
 #' @examples
 #' # Assuming 'quant_obj' is a HydroQuantile object
 #' # summary(quant_obj)
-setMethod("summary", "HydroQuantile", function(object) {
+setMethod("summary", "HydroQuantile", function(object,...) {
   
   # Organize uncertainty metrics into a data frame for better presentation
   uncertainty_df <- data.frame(
@@ -556,7 +559,7 @@ setMethod("summary", "HydroQuantile", function(object) {
 #'   \item \code{uncertainty}: Data frame with Standard Error and normal 95% CIs.
 #' }
 #'
-setMethod("summary", "HydroInference", function(object) {
+setMethod("summary", "HydroInference", function(object, ...) {
   
   # Estructura de incertidumbre normal (lineal) tal cual está en el objeto
   uncertainty_df <- data.frame(

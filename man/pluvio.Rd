@@ -5,11 +5,8 @@
 \alias{pluvio}
 \title{Daily Precipitation Series}
 \format{
-A data frame (time series matrix) where:
-\describe{
-  \item{rownames}{Dates in ISO format (YYYY-MM-DD).}
-  \item{colnames}{Station identifiers (SOUID - Source ID).}
-}
+A data frame with daily rainfall observations (in mm). Rows correspond to 
+dates in ISO format (YYYY-MM-DD) and columns represent station identifiers (SOUID).
 }
 \source{
 \url{https://www.ecad.eu}

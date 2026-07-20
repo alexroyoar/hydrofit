@@ -3,6 +3,7 @@
 \docType{class}
 \name{HydroInference-class}
 \alias{HydroInference-class}
+\alias{InferenceRP}
 \title{S4 Class representing Return Period Inference}
 \description{
 A formal class to store the estimated return period for a specific

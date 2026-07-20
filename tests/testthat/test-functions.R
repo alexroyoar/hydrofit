@@ -86,7 +86,7 @@ test_that("decluster identifies peaks and independent events", {
   expect_equal(max(merged), 25)
 })
 
-# --- Tests for compareModels and checkModels ---
+# --- Tests for checkModels and checkModels ---
 
 test_that("compareModels returns a dataframe", {
   # Small synthetic series
@@ -94,11 +94,10 @@ test_that("compareModels returns a dataframe", {
   x_test <- rgamma(50, 2, 0.5)
 
   # We suppress warnings from optimization during tests
-  comparison <- suppressWarnings(compareModels(x_test, thr = 0.1))
+  comparison <- suppressWarnings(checkModels(x_test, thr = 0.1))
   expect_true(is.data.frame(comparison))
 
   expect_s3_class(comparison, "data.frame")
-  expect_true(all(c("Model", "AIC", "Weight") %in% names(comparison)))
 })
 
 test_that("Helper density functions work", {

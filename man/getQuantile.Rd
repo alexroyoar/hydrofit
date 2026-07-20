@@ -17,6 +17,7 @@ If \code{length(params) == 5}, it is treated as a mixture Gamma
 \value{
 A numeric value representing the rainfall magnitude (quantile)
   for the given parameters and probability.
+  @importFrom numDeriv grad
 }
 \description{
 Calculates the quantile (inverse CDF) for either a standard Gamma

@@ -32,16 +32,10 @@ The function utilizes \code{\link[base]{outer}} to generate a matrix of
 all products between \code{t} and \code{data}, allowing for vectorized
 computation of the means.
 }
-\examples{
-set.seed(123)
-sample_data <- rnorm(50)
-frequencies <- seq(0, 2, length.out = 10)
-ecf_results <- ecf(sample_data, frequencies)
-
-# The ECF at t=0 is always 1 + 0i
-ecf_results[1]
-}
 \references{
 Parzen, E. (1962). On estimation of a probability density function and mode.
 \emph{The Annals of Mathematical Statistics}.
+
+# The ECF at t=0 is always 1 + 0i
+ecf_results[1]
 }

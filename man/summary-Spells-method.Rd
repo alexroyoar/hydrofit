@@ -4,7 +4,7 @@
 \alias{summary,Spells-method}
 \title{Summary of Rainfall Spells Statistics}
 \usage{
-\S4method{summary}{Spells}(object)
+\S4method{summary}{Spells}(object, ...)
 }
 \arguments{
 \item{object}{An object of class \code{Spells}.}

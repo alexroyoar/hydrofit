@@ -87,6 +87,8 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' }
 #'
 #' @seealso \code{\link{HydroFit}}, \code{\link{cumprob}}
+#' 
+#' @importFrom numDeriv grad
 #'
 #' @examples
 #' \dontrun{
@@ -223,7 +225,7 @@ cumprob <- function(rain_prob,
 #' propagated from the parameter covariance matrix \eqn{\Sigma} to the RP
 #' estimate using the Delta Method.
 #'
-#' @import numDeriv
+#' @importFrom numDeriv grad 
 #'
 #' @return A list (or optionally an S4 object) containing:
 #' \itemize{
@@ -272,63 +274,6 @@ returnPeriod <- function(fit, x, scale = c("annual", "monthly", "daily")) {
 
   # Return the results
   return(res)
-}
-
-
-#' Compare Simple vs. Complex Gamma Mixture Models
-#'
-#' @description
-#' Fits both a single Gamma (simpleFit) and a Double Gamma mixture (complexFit)
-#' to the same dataset and compares them using the Pseudo-AIC based on the ECF
-#' objective function value.
-#'
-#' @param x A numeric vector of rainfall observations.
-#' @param ... Additional arguments passed to the fitting functions (e.g., thr).
-#'
-#' @return A data frame summarizing the Log-MSE, number of parameters,
-#'   and the Pseudo-AIC for both models.
-#'
-#' @export
-checkModels <- function(x, ...) {
-
-  # Input checks
-  if (!is.numeric(x)) {
-    stop("x must be a numeric vector.")
-  }
-
-  # Extract the threshold from the additional arguments, defaulting to 0.1 if not provided
-  args <- list(...)
-  thr <- if ("thr" %in% names(args))
-    args$thr
-  else
-    0.1
-
-  # Fit both models
-  fit_s <- simpleFit(x, ...)
-  fit_c <- complexFit(x, ...)
-
-  # Define number of parameters (k)
-  # Simple: alpha, beta (k=2) | Complex: w, a1, b1, a2, b2 (k=5)
-  ks <- 2
-  kc <- 5
-
-  # Calculate Pseudo-AIC
-  # AIC = 2k + n * log(MSE)
-  n <- length(x[x > thr])
-  aics <- 2 * ks + n * fit_s@fitted_error
-  aicc <- 2 * kc + n * fit_c@fitted_error
-
-  # Creates a dataframe to store the results
-  results <- data.frame(
-    Model = c("Simple Gamma", "Double Gamma Mixture"),
-    Parameters = c(ks, kc),
-    Log_MSE = c(fit_s@fitted_error, fit_c@fitted_error),
-    Pseudo_AIC = c(aics, aicc),
-    Converged = c(fit_s@convergence, fit_c@convergence)
-  )
-
-  # return the comparison
-  return(results)
 }
 
 
@@ -445,146 +390,56 @@ decluster <- function(x, thr = 0.1, gap = 2) {
 
 
 
-#' Comprehensive Model Comparison for Rainfall Mixture Distributions
+#' Evaluation of Rainfall Mixture Models using Anderson-Darling and Kullback-Leibler
+#'
+#' @title Evaluation of Rainfall Mixture Models using Anderson-Darling and Kullback-Leibler
 #'
 #' @description
-#' This function performs a rigorous comparison between four candidate models
-#' for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted
-#' using both Empirical Characteristic Function (ECF) and Maximum Likelihood
-#' Estimation (MLE) methods.
+#' Evaluates and compares four candidate rainfall magnitude models (Simple Gamma 
+#' and Double Gamma mixture, fitted via Empirical Characteristic Function [ECF] 
+#' and Maximum Likelihood Estimation [MLE]) using two complementary goodness-of-fit 
+#' metrics: the Anderson-Darling (AD) statistic and the Kullback-Leibler (KL) divergence.
 #'
 #' @param x A numeric vector of daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold below
-#'   which observations are considered dry days. Default is 0.1.
+#'   which observations are treated as dry days (no rain). Default is 0.1.
 #'
 #' @details
-#' The function evaluates models by bringing them to a common ground: the
-#' Likelihood domain. Even for ECF-based models, it calculates the
-#' Log-Likelihood of the observed data given the estimated parameters.
-#' It considers both the occurrence (Bernoulli) and the magnitude (Gamma/Mixture).
+#' The evaluation focuses exclusively on positive rainfall amounts 
+#' (wet days, \eqn{x > \text{thr}}):
+#' 
+#' \bold{1. Anderson-Darling Statistic (AD):}
+#' Measures the distance between the theoretical cumulative distribution function (CDF), 
+#' \eqn{F(x)}, and the empirical CDF, \eqn{F_n(x)}. It places heavier weight on the tails 
+#' of the distribution, making it suitable for evaluating extreme precipitation events:
+#' \deqn{A^2 = -n - \frac{1}{n} \sum_{i=1}^n (2i - 1) \left[ \ln F(x_{(i)}) + \ln(1 - F(x_{(n-i+1)})) \right]}
+#' where \eqn{x_{(i)}} represents the sorted wet-day observations.
 #'
-#' Complexity is penalized using the Akaike Information Criterion (AIC),
-#' and the distance between the empirical and theoretical distributions
-#' is measured via the Kolmogorov-Smirnov (KS) statistic.
+#' \bold{2. Kullback-Leibler Divergence (KL):}
+#' Quantifies the information loss when approximating the true data-generating process 
+#' (estimated via a non-parametric Kernel Density Estimator, \eqn{f(x)}) with the 
+#' parametric model density \eqn{g(x)}:
+#' \deqn{D_{\text{KL}}(f \parallel g) = \int f(x) \ln\left(\frac{f(x)}{g(x)}\right) dx}
+#' Integration is performed numerically using the trapezoidal rule across a fine grid.
 #'
-#' @return A data frame containing:
+#' @return A \code{data.frame} with 4 rows (one per fitted model) and 2 columns:
 #' \itemize{
-#'   \item \code{Model}: Name of the fitting method and structure.
-#'   \item \code{K}: Number of free parameters in the model.
-#'   \item \code{LogLik}: Total Log-Likelihood (Occurrence + Magnitude).
-#'   \item \code{AIC}: Akaike Information Criterion.
-#'   \item \code{KS_Stat}: Kolmogorov-Smirnov distance.
-#'   \item \code{Converged}: Logical indicating if the optimizer converged.
-#'   \item \code{Weight}: Akaike Weights (relative probability of being the best
-#'   model).
+#'   \item \code{AD}: Anderson-Darling test statistic (lower values indicate a 
+#'                    better fit in tails).
+#'   \item \code{KL}: Kullback-Leibler divergence relative to empirical density 
+#'                    (lower values indicate higher information preservation).
 #' }
 #'
-#' @export
-compareModels <- function(x, thr = 0.1) {
-
-  # Input checks
-  if (!is.numeric(x)) {
-    stop("x must be a numeric vector.")
-  }
-  if (thr < 0) {
-    stop("Threshold must be non-negative.")
-  }
-
-  suppressWarnings({
-
-  # Fit all four candidate models
-  # ECF-based models (Frequency domain)
-  m_s_ecf <- simpleFit(x, thr = thr)
-  m_c_ecf <- complexFit(x, thr = thr)
-
-  # MLE-based models (Likelihood domain)
-  m_s_mle <- simpleFitMLE(x, thr = thr)
-  m_c_mle <- complexFitMLE(x, thr = thr)
-
-  fits <- list(
-    "ECF_Simple"  = m_s_ecf,
-    "ECF_Complex" = m_c_ecf,
-    "MLE_Simple"  = m_s_mle,
-    "MLE_Complex" = m_c_mle
-  )
-
-  # Prepare data for evaluation (Wet days only)
-  x.wet <- sort(x[x > thr & !is.na(x)])
-  n.wet <- length(x.wet)
-  n.total <- length(x[!is.na(x)])
-
-  # Define evaluation logic
-  results <- lapply(names(fits), function(model_name) {
-    obj <- fits[[model_name]]
-    p_mag <- obj@magnitude_params
-    p_occ <- obj@rain_prob
-
-    # Calculate Magnitude Likelihood (Common ground for all models)
-    if (length(p_mag) == 2) {
-      # Simple Gamma Magnitude
-      dens <- dgamma(x.wet, shape = p_mag["shape"], scale = p_mag["scale"])
-      cdfs <- gammaCDF(x.wet, p_mag)
-      k <- 3 # shape, scale + prob_rain
-    } else {
-      # Double Gamma Mixture Magnitude
-      dens <- p_mag["w"] * dgamma(x.wet, p_mag["alpha1"], scale = p_mag["beta1"]) +
-        (1 - p_mag["w"]) * dgamma(x.wet, p_mag["alpha2"], scale = p_mag["beta2"])
-      cdfs <- biModalCDF(x.wet, p_mag)
-      k <- 6 # w, a1, b1, a2, b2 + prob_rain
-    }
-
-    # Global Log-Likelihood (Occurrence + Magnitude)
-    # log(L) = sum(log(Bernoulli)) + sum(log(Gamma_Mixture))
-    ll_occ <- (n.total - n.wet) * log(1 - p_occ) + n.wet * log(p_occ)
-    ll_mag <- sum(log(pmax(dens, 1e-12))) # Numerical stability
-    total_ll <- ll_occ + ll_mag
-
-    # Kolmogorov-Smirnov Statistic (Maximum vertical distance to ECDF)
-    # Measures how well the model follows the empirical distribution curve
-    ecdf_vals <- (1:n.wet) / n.wet
-    ks_stat <- max(abs(ecdf_vals - cdfs))
-
-    data.frame(
-      Model = model_name,
-      K = k,
-      LogLik = round(total_ll, 2),
-      AIC = round(2 * k - 2 * total_ll, 2),
-      KS_Stat = round(ks_stat, 4),
-      Converged = obj@convergence
-    )
-  })
-
-  # Final table assembly and ranking
-  res <- do.call(rbind, results)
-
-  # Calculate AIC Weights (Probability of being the best model)
-  delta_aic <- res$AIC - min(res$AIC)
-  res$Weight <- round(exp(-0.5 * delta_aic) / sum(exp(-0.5 * delta_aic)), 3)
-
-  })
-
-  # Sort by AIC (Lower is better)
-  return(res)
-}
-
-#' Comprehensive Model Comparison for Rainfall Mixture Distributions
+#' @references
+#' Anderson, T. W., & Darling, D. A. (1952). Asymptotic theory of certain "goodness 
+#' of fit" criteria based on stochastic processes. \emph{The Annals of Mathematical 
+#' Statistics}, 23(2), 193-212. \doi{10.1214/aoms/1177729437}
 #'
-#' @description
-#' This function performs a rigorous comparison between four candidate models
-#' for rainfall data: Simple Gamma and Double Gamma mixtures, each fitted
-#' using both Empirical Characteristic Function (ECF) and Maximum Likelihood
-#' Estimation (MLE) methods.
-#'
-#' @param x A numeric vector of daily rainfall observations.
-#' @param thr A non-negative numeric value representing the threshold below
-#'    which observations are considered dry days. Default is 0.1.
-#'
-#' @return A data frame containing global goodness-of-fit metrics and the
-#'    RMSE for extreme upper-tail percentiles (P90-P99).
+#' Kullback, S., & Leibler, R. A. (1951). On information and sufficiency. 
+#' \emph{The Annals of Mathematical Statistics}, 22(1), 79-86. \doi{10.1214/aoms/1177729694}
 #'
 #' @export
-compareModels2 <- function(x, thr = 0.1) {
-  
+checkModels <- function(x, thr = 0.1) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -594,13 +449,9 @@ compareModels2 <- function(x, thr = 0.1) {
   }
   
   suppressWarnings({
-    
     # Fit all four candidate models
-    # ECF-based models (Frequency domain)
     m_s_ecf <- simpleFit(x, thr = thr)
     m_c_ecf <- complexFit(x, thr = thr)
-    
-    # MLE-based models (Likelihood domain)
     m_s_mle <- simpleFitMLE(x, thr = thr)
     m_c_mle <- complexFitMLE(x, thr = thr)
     
@@ -614,75 +465,62 @@ compareModels2 <- function(x, thr = 0.1) {
     # Prepare data for evaluation (Wet days only)
     x.wet <- sort(x[x > thr & !is.na(x)])
     n.wet <- length(x.wet)
-    n.total <- length(x[!is.na(x)])
     
-    # Para asegurar que la simulación de extremos sea reproducible al comparar
-    set.seed(42)
+    if (n.wet < 5) {
+      stop("Insufficient wet day observations above threshold.")
+    }
     
-    # Define evaluation logic
-    results <- lapply(names(fits), function(model_name) {
-      obj <- fits[[model_name]]
+    # Non-parametric empirical density (Kernel) for Kullback-Leibler divergence
+    dens.emp <- stats::density(x.wet,
+                               from = min(x.wet),
+                               to = max(x.wet),
+                               n = 512)
+    grid_x <- dens.emp$x
+    f_emp <- pmax(dens.emp$y, 1e-12) # Safeguard against zero density
+    dx <- grid_x[2] - grid_x[1]
+    
+    # Evaluate AD and KL for each model
+    results <- lapply(names(fits), function(mname) {
+      obj <- fits[[mname]]
       p_mag <- obj@magnitude_params
-      p_occ <- obj@rain_prob
       
-      # Calculate Magnitude Likelihood & Generate Predictions for Extremes
+      # Compute CDF and PDF based on model structure
       if (length(p_mag) == 2) {
-        # --- SIMPLE GAMMA MODEL ---
-        dens <- dgamma(x.wet, shape = p_mag["shape"], scale = p_mag["scale"])
+        # Simple Gamma Magnitude
         cdfs <- gammaCDF(x.wet, p_mag)
-        k <- 3 # shape, scale + prob_rain
-        
-        # Simulación de observaciones para extremes.rmse
-        x.pre <- rgamma(n.wet, shape = p_mag["shape"], scale = p_mag["scale"])
-        
+        dens <- stats::dgamma(grid_x, shape = p_mag["shape"], scale = p_mag["scale"])
       } else {
-        # --- DOUBLE GAMMA MIXTURE MODEL ---
-        dens <- p_mag["w"] * dgamma(x.wet, p_mag["alpha1"], scale = p_mag["beta1"]) +
-          (1 - p_mag["w"]) * dgamma(x.wet, p_mag["alpha2"], scale = p_mag["beta2"])
+        # Double Gamma Mixture Magnitude
         cdfs <- biModalCDF(x.wet, p_mag)
-        k <- 6 # w, a1, b1, a2, b2 + prob_rain
-        
-        # Simulación de observaciones para la mixtura:
-        # 1. Decidimos a qué componente pertenece cada dato según el peso 'w'
-        comp_selector <- rbinom(n.wet, size = 1, prob = p_mag["w"])
-        # 2. Simulamos de la Gamma 1 o de la Gamma 2 según el selector
-        x.pre <- ifelse(comp_selector == 1,
-                        rgamma(n.wet, shape = p_mag["alpha1"], scale = p_mag["beta1"]),
-                        rgamma(n.wet, shape = p_mag["alpha2"], scale = p_mag["beta2"]))
+        dens <- p_mag["w"] * stats::dgamma(grid_x, p_mag["alpha1"], scale = p_mag["beta1"]) +
+          (1 - p_mag["w"]) * stats::dgamma(grid_x, p_mag["alpha2"], scale = p_mag["beta2"])
       }
       
-      # Global Log-Likelihood (Occurrence + Magnitude)
-      ll_occ <- (n.total - n.wet) * log(1 - p_occ) + n.wet * log(p_occ)
-      ll_mag <- sum(log(pmax(dens, 1e-12))) 
-      total_ll <- ll_occ + ll_mag
+      # Anderson-Darling Statistic (AD)
+      # Truncate CDF values away from 0 and 1 for numerical stability in log
+      cdfs_bounded <- pmin(pmax(cdfs, 1e-10), 1 - 1e-10)
+      idx <- 1:n.wet
+      ad_stat <- -n.wet - (1 / n.wet) * sum((2 * idx - 1) * 
+                                              (log(cdfs_bounded) + log(1 - cdfs_bounded[n.wet - idx + 1])))
       
-      # Kolmogorov-Smirnov Statistic
-      ecdf_vals <- (1:n.wet) / n.wet
-      ks_stat <- max(abs(ecdf_vals - cdfs))
-      
-      # Calcular el RMSE de extremos usando tu función externa
-      rmse_extremos <- extremes.rmse(obs = x.wet, pre = x.pre)
+      # Kullback-Leibler Divergence (KL)
+      g_model <- pmax(dens, 1e-12)
+      integrand <- f_emp * log(f_emp / g_model)
+      # Trapezoidal numerical integration
+      kl_div <- sum((integrand[-1] + integrand[-length(integrand)]) / 2) * dx
+      kl_div <- max(0, kl_div)
       
       data.frame(
-        Model     = model_name,
-        K         = k,
-        LogLik    = round(total_ll, 2),
-        AIC       = round(2 * k - 2 * total_ll, 2),
-        KS_Stat   = round(ks_stat, 4),
-        RMSE_P90_P99 = rmse_extremos, # <--- ¡Tu nueva métrica aquí!
-        Converged = obj@convergence
+        AD = round(ad_stat, 4),
+        KL = round(kl_div, 4),
+        row.names = mname
       )
     })
     
-    # Final table assembly and ranking
+    # Assemble final 4x2 data frame
     res <- do.call(rbind, results)
-    
-    # Calculate AIC Weights
-    delta_aic <- res$AIC - min(res$AIC)
-    res$Weight <- round(exp(-0.5 * delta_aic) / sum(exp(-0.5 * delta_aic)), 3)
     
   })
   
-  # Return the summary table
   return(res)
 }

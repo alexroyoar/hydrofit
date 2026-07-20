@@ -4,7 +4,7 @@
 \alias{summary,HydroQuantile-method}
 \title{Summary of Rainfall Quantile Estimates}
 \usage{
-\S4method{summary}{HydroQuantile}(object)
+\S4method{summary}{HydroQuantile}(object, ...)
 }
 \arguments{
 \item{object}{An object of class \code{HydroQuantile}.}

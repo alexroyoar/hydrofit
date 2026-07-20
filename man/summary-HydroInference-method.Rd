@@ -4,7 +4,7 @@
 \alias{summary,HydroInference-method}
 \title{Summary of Return Period Inference}
 \usage{
-\S4method{summary}{HydroInference}(object)
+\S4method{summary}{HydroInference}(object, ...)
 }
 \arguments{
 \item{object}{An object of class \code{HydroInference}.}

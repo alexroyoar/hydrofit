@@ -3,6 +3,7 @@
 \docType{class}
 \name{HydroQuantile-class}
 \alias{HydroQuantile-class}
+\alias{HydroQuantile}
 \title{S4 Class representing Rainfall Quantiles and Uncertainty}
 \description{
 A formal class to store estimated rainfall quantiles (return levels),

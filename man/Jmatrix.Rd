@@ -7,11 +7,11 @@
 Jmatrix(params, magnitudescal, t.grid)
 }
 \arguments{
+\item{params}{Numeric vector of length 2 (alpha, beta) from the optimization.}
+
 \item{magnitudescal}{Numeric vector of scaled rainfall magnitudes.}
 
 \item{t.grid}{Numeric vector of frequencies used for the ECF.}
-
-\item{opt_params}{Numeric vector of length 2 (alpha, beta) from the optimization.}
 }
 \value{
 A 2x2 variance-covariance matrix of the gradients (J).

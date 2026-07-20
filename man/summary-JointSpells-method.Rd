@@ -4,7 +4,7 @@
 \alias{summary,JointSpells-method}
 \title{Summary of Joint Rainfall Spells Analysis}
 \usage{
-\S4method{summary}{JointSpells}(object)
+\S4method{summary}{JointSpells}(object, ...)
 }
 \arguments{
 \item{object}{An object of class \code{JointSpells}.}

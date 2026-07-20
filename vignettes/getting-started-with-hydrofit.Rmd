@@ -304,20 +304,18 @@ the distribution).
 
 ## Model Comparison
 
-Finally, we can compare the two fitted models using the *checkModels* function, 
-which calculates a pseudo-AIC and the logarithm of the mean squared error based
-on the fitted models.
+Finally, we can compare the all fitted models using the *checkModels* function, 
+which calculates Anderson-Darling distance and the Kullback-Leibler divergence of
+the fitted models.
 
 ```{r}
 # Compare the simple Gamma and mixture Gamma models
 hydrofit::checkModels(xdat$y, thr = 0.1)
 ```
 
-The output shows the comparison between the two models. The simple Gamma model has 
-a lower pseudo-AIC and a lower log MSE compared to the mixture model, indicating 
-that it provides a better fit to the data. However, it's important to note that 
-the mixture model may still be more appropriate if we are particularly interested 
-in capturing extreme events, as it can better capture the tail of the distribution.
+The output shows the comparison between the four models. According to the results,
+in this particular case the mixture model via ECF is the best option, since it 
+obtains the minimum value in both statistics. 
 
 ---
 

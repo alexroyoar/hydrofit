@@ -8,8 +8,6 @@
 }
 \arguments{
 \item{object}{An object of class \code{HydroFit}.}
-
-\item{...}{Additional arguments (currently not used).}
 }
 \value{
 A \code{matrix} of parameter variances and covariances, or \code{NULL} 

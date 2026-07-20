@@ -4,12 +4,12 @@
 \alias{summary,HydroFit-method}
 \title{Summary for HydroFit Objects}
 \usage{
-\S4method{summary}{HydroFit}(object)
+\S4method{summary}{HydroFit}(object, ...)
 }
 \arguments{
 \item{object}{An object of class \code{HydroFit}.}
 
-\item{...}{Additional arguments (not used).}
+\item{...}{Additional arguments (currently not used).}
 }
 \value{
 An object of class \code{summary.HydroFit} containing a table of 

@@ -27,12 +27,6 @@
 #' Parzen, E. (1962). On estimation of a probability density function and mode.
 #' \emph{The Annals of Mathematical Statistics}.
 #'
-#' @examples
-#' set.seed(123)
-#' sample_data <- rnorm(50)
-#' frequencies <- seq(0, 2, length.out = 10)
-#' ecf_results <- ecf(sample_data, frequencies)
-#'
 #' # The ECF at t=0 is always 1 + 0i
 #' ecf_results[1]
 ecf <- function(data, t) {
@@ -222,7 +216,7 @@ biModalCDF <- function(x, par) {
 #' inverting the Hessian (\eqn{H^{-1}}), which represents the Observed Fisher
 #' Information in a likelihood context.
 #'
-#' @import numDeriv
+#' @importFrom numDeriv hessian  
 #'
 #' @return A list with two components:
 #' \itemize{
@@ -275,6 +269,7 @@ standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
 }
 
 
+
 #' Compute the Variability of the Score (J Matrix)
 #'
 #' @description
@@ -282,7 +277,7 @@ standardError <- function(model, target.fun, dat, t.grid = t.grid, ...) {
 #' pseudo-likelihood. This matrix represents the variability of the individual
 #' gradients across observations.
 #'
-#' @param opt_params Numeric vector of length 2 (alpha, beta) from the optimization.
+#' @param params Numeric vector of length 2 (alpha, beta) from the optimization.
 #' @param magnitudescal Numeric vector of scaled rainfall magnitudes.
 #' @param t.grid Numeric vector of frequencies used for the ECF.
 #'
@@ -360,6 +355,7 @@ Jmatrix <- function(params, magnitudescal, t.grid) {
 #'
 #' @return A numeric value representing the rainfall magnitude (quantile)
 #'   for the given parameters and probability.
+#'   @importFrom numDeriv grad
 #'
 #' @note
 #' This function relies on \code{p} being defined in the calling environment
@@ -413,8 +409,6 @@ getQuantile <- function(params, p) {
 #' is 100.
 #' @param t.grid A numeric vector of frequency values for the Empirical Characteristic
 #' Function.
-#' @param alpha_0 Numeric. Initial guess for the shape parameter (alpha).
-#' @param beta_0 Numeric. Initial guess for the scale parameter (beta).
 #' @param model The fitted model object (from optim) to determine the case (simple
 #' or complex).
 #' @details
@@ -614,8 +608,26 @@ loglik <- function(theta,
 }
 
 
-#' Probability Function for Single and Mixture Gamma Distributions
-#' @description Helper for returnPeriod to calculate CDF and its gradient.
+#' Cumulative Distribution Function for Single and Mixture Gamma Distributions
+#'
+#' Internal helper function for \code{returnPeriod} to calculate the cumulative
+#' distribution function (CDF) for either a standard 2-parameter Gamma distribution
+#' or a 5-parameter Mixture Gamma distribution.
+#'
+#' @param params A numeric vector containing the distribution parameters:
+#'   \itemize{
+#'     \item For single Gamma (length 2): \code{c(shape, scale)}
+#'     \item For mixture Gamma (length 5): \code{c(w, alpha1, beta1, alpha2, beta2)},
+#'           where \code{w} is the mixture weight, \code{alpha1} and \code{beta1} are 
+#'           the shape and scale for the first component, and \code{alpha2} and 
+#'           \code{beta2} for the second component.
+#'   }
+#' @param x A numeric vector of non-negative values (e.g., precipitation or discharge)
+#'   at which to evaluate the cumulative probability.
+#'
+#' @return A numeric vector of the same length as \code{x} containing the calculated 
+#'   cumulative probabilities \eqn{P(X \le x)}.
+#'
 getProbability <- function(params, x) {
   if (length(params) == 2) {
     # Single Gamma: shape, scale
@@ -665,68 +677,4 @@ rp.mapping <- function(params, thr, lam) {
   p <- pmin(pmax(p, 1e-12), 1 - 1e-12)
   rp <- -1 / (lam * log(p))
   return(rp)
-}
-
-
-#' Root Mean Squared Error for Extreme Upper-Tail Quantiles
-#'
-#' @description
-#' Computes the Root Mean Squared Error (RMSE) between the upper-tail quantiles
-#' (from the 90th to the 100th percentile) of observed and predicted/simulated 
-#' datasets. This metric isolates and evaluates model performance specifically 
-#' for extreme events.
-#'
-#' @details
-#' The function extracts sample quantiles for both the \code{obs} and \code{pre} 
-#' vectors across a dense grid of probabilities from 0.90 to 0.99 with an increment 
-#' of 0.005. The RMSE is then calculated over these paired quantile values.
-#'
-#' This approach is highly valuable in hydrology, as a model might exhibit a good
-#' overall fit (e.g., low Kolmogorov-Smirnov statistic) but fail catastrophically
-#' when simulating heavy or torrential rainfall events.
-#'
-#' @param obs A numeric vector of observed rainfall data (wet days only).
-#' @param pre A numeric vector of predicted or simulated rainfall data. Must have
-#'   the exact same length as \code{obs}.
-#'
-#' @return A single numeric value representing the upper-tail quantile RMSE,
-#'   rounded to three decimal places.
-#'
-#' @seealso \code{\link{compareModels}}
-#'
-#' @examples
-#' # Generate dummy observed and predicted data
-#' set.seed(123)
-#' observed <- rgamma(100, shape = 2, scale = 5)
-#' predicted <- rgamma(100, shape = 1.8, scale = 5.2)
-#'
-#' # Calculate the extreme RMSE
-#' rmse <- extremes.rmse(obs = observed, pre = predicted)
-#' print(rmse)
-extremes.rmse <- function(obs, pre) {
-  # input checks
-  if (length(obs) != length(pre)) {
-    stop("Observed and predicted vectors must have the same length.")
-  }
-  
-  # Percentiles to evaluate the RMSE at (e.g., 90th to 100th percentile)
-  perc <- seq(0.9, 1, by = 0.005)
-  
-  # Initialize vectors to store quantiles for observed and predicted data
-  obsq <- c()
-  preq <- c()
-  for (i in perc) {
-    # Calculate the quantiles for observed and predicted data at the current percentile
-    q.obs <- quantile(obs, probs = i, na.rm = TRUE)
-    q.pre <- quantile(pre, probs = i, na.rm = TRUE)
-    
-    # Append the quantiles to the respective vectors
-    obsq <- c(obsq, q.obs)
-    preq <- c(preq, q.pre)
-  }
-  
-  # Calculate the quantiles for observed and predicted data
-  rmse <- sqrt(mean((obsq - preq)^2, na.rm = TRUE))
-  
-  return(round(rmse, 3))
 }

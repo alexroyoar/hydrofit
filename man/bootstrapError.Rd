@@ -17,10 +17,6 @@ Function.}
 
 \item{model}{The fitted model object (from optim) to determine the case (simple
 or complex).}
-
-\item{alpha_0}{Numeric. Initial guess for the shape parameter (alpha).}
-
-\item{beta_0}{Numeric. Initial guess for the scale parameter (beta).}
 }
 \value{
 A list containing:

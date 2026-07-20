@@ -2,10 +2,29 @@
 % Please edit documentation in R/aux_functions.R
 \name{getProbability}
 \alias{getProbability}
-\title{Probability Function for Single and Mixture Gamma Distributions}
+\title{Cumulative Distribution Function for Single and Mixture Gamma Distributions}
 \usage{
 getProbability(params, x)
 }
+\arguments{
+\item{params}{A numeric vector containing the distribution parameters:
+\itemize{
+  \item For single Gamma (length 2): \code{c(shape, scale)}
+  \item For mixture Gamma (length 5): \code{c(w, alpha1, beta1, alpha2, beta2)},
+        where \code{w} is the mixture weight, \code{alpha1} and \code{beta1} are 
+        the shape and scale for the first component, and \code{alpha2} and 
+        \code{beta2} for the second component.
+}}
+
+\item{x}{A numeric vector of non-negative values (e.g., precipitation or discharge)
+at which to evaluate the cumulative probability.}
+}
+\value{
+A numeric vector of the same length as \code{x} containing the calculated 
+  cumulative probabilities \eqn{P(X \le x)}.
+}
 \description{
-Helper for returnPeriod to calculate CDF and its gradient.
+Internal helper function for \code{returnPeriod} to calculate the cumulative
+distribution function (CDF) for either a standard 2-parameter Gamma distribution
+or a 5-parameter Mixture Gamma distribution.
 }

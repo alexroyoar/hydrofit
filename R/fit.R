@@ -284,7 +284,7 @@ complexFit <- function(x,
   # Computation of ECF for multiple t values at once
   phi_emp <- ecf(magnitude.scal, t.grid)
 
-  # Initial parameters for Gamma by Momentum Method for scaled params
+  # Initial parameters for Gamma by Momentum Method for scaled parameters
   # E[X] = alpha * beta, Var[X] = alpha * beta^2
   # alpha_0 <- mu^2 / sig2
   # beta_0  <- sig2 / mu
@@ -334,7 +334,7 @@ complexFit <- function(x,
       target.fun = objectiveFun.complex,
       t.grid = t.grid,
       phi_emp = phi_emp,
-      dat = magnitudescal
+      dat = magnitude.scal
     )
 
     se <- NULL
@@ -679,7 +679,7 @@ complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
 
   # Method of moments for Gamma(shape, scale)
   alpha0 <- mu^2 / sig2
-  beta0 <- mu / sig2
+  beta0 <- sig2 / mu
 
   # Initial estimate for rain probability (Bernoulli part)
   p0 <- mean(x > thr)

@@ -3,6 +3,7 @@
 \docType{class}
 \name{HydroFit-class}
 \alias{HydroFit-class}
+\alias{HydroFit}
 \title{HydroFit S4 Class Definition}
 \description{
 Defines an S4 class to store the results of a compound precipitation model
@@ -28,6 +29,8 @@ standard errors are available.
 
 \item{\code{se_params}}{Numeric vector or NULL. Standard errors of the estimated parameters.
 May be \code{NULL} if standard errors are not computed.}
+
+\item{\code{vcov}}{Matrix or NULL. Variance-covariance matrix of estimated parameters.}
 
 \item{\code{fitted_error}}{Numeric. Value of the objective function at the optimum.}
 

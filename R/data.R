@@ -4,11 +4,8 @@
 #' stations in Spain, retrieved from the European Climate Assessment & Dataset (ECA&D) 
 #' project. The data cover the period from March 1, 1924, to March 31, 2026.
 #'
-#' @format A data frame (time series matrix) where:
-#' \describe{
-#'   \item{rownames}{Dates in ISO format (YYYY-MM-DD).}
-#'   \item{colnames}{Station identifiers (SOUID - Source ID).}
-#' }
+#' @format A data frame with daily rainfall observations (in mm). Rows correspond to 
+#' dates in ISO format (YYYY-MM-DD) and columns represent station identifiers (SOUID).
 #' 
 #' @details 
 #' The data have been pre-processed to convert the original ECA&D units 
