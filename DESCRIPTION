@@ -25,7 +25,7 @@ Authors@R: c(
   )
 Description: Provides functions to fit probabilistic mixture models to 
     precipitation series using the Empirical Characteristic Function (ECF) and 
-    the Generalized Method of Moments (GMM). The package also enables the estimation 
+    Maximum Likelihood Estimation (MLE). The package also enables the estimation 
     of transition probabilities and the modeling of dry and wet spells for 
     individual or joint series using First-Order Markov Chains. Furthermore, it 
     facilitates the estimation of return levels and return periods. 

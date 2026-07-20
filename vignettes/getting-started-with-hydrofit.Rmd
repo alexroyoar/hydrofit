@@ -314,8 +314,8 @@ hydrofit::checkModels(xdat$y, thr = 0.1)
 ```
 
 The output shows the comparison between the four models. According to the results,
-in this particular case the mixture model via ECF is the best option, since it 
-obtains the minimum value in both statistics. 
+in this particular case the mixture model via maximum likelihood estimation (MLE) 
+is the best option, since it obtains the minimum value in both statistics. 
 
 ---
 
