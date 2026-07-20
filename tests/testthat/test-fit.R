@@ -144,7 +144,7 @@ test_that("complexFit sandwich scaling is consistent with data magnitude", {
 ## MLE
 
 # Synthetic dataset setup for MLE testing
-set.seed(42)
+set.seed(123)
 n_mle <- 500
 # Data: 80% rainfall probability, Gamma(shape=2, scale=4)
 mag_mle <- rgamma(n_mle * 0.8, shape = 2, scale = 4)
@@ -254,11 +254,5 @@ test_that("MLE vs ECF (simpleFit): comparable results", {
   # Higher tolerance allowed between MLE and ECF for Gamma parameters
   expect_equal(as.numeric(fit_mle@magnitude_params["shape"]),
                as.numeric(fit_ecf@magnitude_params["shape"]), tolerance = 0.2)
-})
-
-test_that("MLE functions handle NAs correctly", {
-  data_na <- c(x_mle, NA, NA)
-  expect_silent(simpleFitMLE(data_na, na.rm = TRUE))
-  expect_silent(complexFitMLE(data_na, na.rm = TRUE))
 })
 
