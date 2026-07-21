@@ -276,9 +276,9 @@ plotComplexGammaFit(fit = c.fit, x = xdat$y, main = "Mixture")
 ```
 
 We can use the plots to visually assess how well the fitted models capture the 
-distribution of the magnitudes in the original data. The left plot shows the fit 
-of the simple Gamma model, while the right plot shows the fit of the mixture Gamma 
-model.
+distribution of the magnitudes over the selected threshold in the original data. 
+The left plot shows the fit of the simple Gamma model, while the right plot shows 
+the fit of the mixture Gamma model.
 
 We can also use the diagnostic plotting function to further evaluate the fits. This 
 will produce a series of diagnostic plots that can help us assess the goodness-of-fit 

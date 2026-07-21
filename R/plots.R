@@ -97,10 +97,10 @@ plotGammaFit <- function(x,
     plot_args
   ))
 
-  # Set default xlab if none was provided by user
-  default_xlab <- paste0("Rainfall excess over ", thr, " mm")
-  xlab_to_use <- if (!is.null(args$xlab)) args$xlab else default_xlab
-  title(xlab = xlab_to_use, mgp = c(2.2, 0.6, 0))
+  # If xlab is provided, we add it manually with mgp
+  if (!is.null(args$xlab)) {
+    title(xlab = args$xlab, mgp = c(2.2, 0.6, 0))
+  }
 
   # Grid for the background
   grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
@@ -404,9 +404,9 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
 
   # Modular Logic: Choose the right CDF function based on parameter length
   if (length(params) == 2) {
-    theo_cdf <- gammaCDF(mag, params, thr)
+    theo_cdf <- gammaCDF(mag, params, thr = 0)
   } else {
-    theo_cdf <- biModalCDF(mag, params, thr)
+    theo_cdf <- biModalCDF(mag, params, thr = 0)
   }
 
   # Setup Plotting Area
