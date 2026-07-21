@@ -316,9 +316,11 @@ the fitted models.
 hydrofit::checkModels(xdat$y, thr = 0.1)
 ```
 
-The output shows the comparison between the four models. According to the results,
-in this particular case the mixture model via maximum likelihood estimation (MLE) 
-is the best option, since it obtains the minimum value in both statistics. 
+The comparison among the four models highlights distinct strengths depending on 
+the evaluation metric: while the Mixture model estimated via Maximum Likelihood 
+Estimation (MLE) provides the best fit according to the Anderson-Darling test, 
+the Empirical Characteristic Function (ECF) estimation is preferred when evaluated 
+using Kullback-Leibler divergence.
 
 ---
 
