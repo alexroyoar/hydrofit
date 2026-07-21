@@ -4,7 +4,7 @@
 \alias{biModalCDF}
 \title{Cumulative Distribution Function of a Bi-modal Gamma Mixture}
 \usage{
-biModalCDF(x, par)
+biModalCDF(x, par, thr)
 }
 \arguments{
 \item{x}{A numeric vector of values at which to evaluate the CDF.}
@@ -15,6 +15,8 @@ biModalCDF(x, par)
   \item \code{"alpha1"}, \code{"beta1"}: Shape and scale of the first component.
   \item \code{"alpha2"}, \code{"beta2"}: Shape and scale of the second component.
 }}
+
+\item{thr}{The threshold value for the CDF calculation.}
 }
 \value{
 A numeric vector representing the weighted sum of the two

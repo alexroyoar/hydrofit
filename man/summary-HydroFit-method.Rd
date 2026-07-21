@@ -12,7 +12,7 @@
 \item{...}{Additional arguments (currently not used).}
 }
 \value{
-An object of class \code{summary.HydroFit} containing a table of 
+An object of class \code{summary.HydroFit} containing a table of
 coefficients, standard errors, z-values, and p-values.
 }
 \description{

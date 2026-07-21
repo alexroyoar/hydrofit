@@ -42,3 +42,4 @@ VignetteBuilder: knitr
 Config/roxygen2/version: 8.0.0
 Imports: 
     numDeriv
+RoxygenNote: 7.3.3

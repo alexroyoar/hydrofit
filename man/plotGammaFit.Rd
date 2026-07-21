@@ -9,7 +9,7 @@ plotGammaFit(x, fit, thr = 0.1, legend = TRUE, ...)
 \arguments{
 \item{x}{A numeric vector containing the rainfall series.}
 
-\item{fit}{A \code{HydroFit} object containing the estimated parameters,}
+\item{fit}{A \code{HydroFit} object containing the estimated parameters.}
 
 \item{thr}{A non-negative numeric value serving as the rainfall threshold.
 Only values strictly greater than \code{thr} are plotted. Default is 0.1.}
@@ -25,7 +25,7 @@ This function is called for its side effect of creating a plot. It returns
 \code{NULL} invisibly.
 }
 \description{
-Visualizes the fit of a Gamma distribution to observed rainfall data.
+Visualizes the fit of a Gamma distribution to observed excess rainfall data.
 The function plots a density histogram of magnitudes above a given threshold
 and superimposes the theoretical Gamma density curve using estimated parameters.
 }
@@ -45,8 +45,7 @@ defined in the environment.
 }
 \examples{
 \dontrun{
-# Assuming you have a series 'rain_data' and fitted parameters 'my_params'
-my_params <- c(shape = 0.64, scale = 14.16)
-plotGammaFit(rain_data, params = my_params, xlab = "Precipitation (mm)")
+# Assuming you have a series 'rain_data' and a HydroFit object 'my_fit'
+plotGammaFit(rain_data, fit = my_fit, xlab = "Precipitation (mm)")
 }
 }

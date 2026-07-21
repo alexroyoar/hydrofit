@@ -1,21 +1,21 @@
 #' Fit a Gamma-Bernoulli Mixture Model for Rainfall Data
 #'
 #' @description
-#' This function fits a mixture model to rainfall data by separating the
-#' occurrence of events (binary) from their magnitude (continuous). The
-#' magnitude is modeled using a Gamma distribution, with parameters estimated
-#' by minimizing the logarithm of the distance between the empirical and theoretical
-#' characteristic functions.
+#' Fits a mixture model to rainfall data by separating event occurrence (Bernoulli)
+#' from event magnitude (Gamma). To handle arbitrary threshold levels without bias,
+#' magnitudes are modeled as excesses over the threshold: \eqn{Y = X - \text{thr}
+#' \sim \text{Gamma}(\alpha, \beta)}.
+#' Parameters are estimated in the frequency domain using the Empirical Characteristic
+#' Function (ECF).
 #'
 #' @param x A numeric vector representing daily rainfall observations.
-#' @param thr A non-negative numeric value representing the threshold below
-#'   which observations are considered "no rain" (dry days). Default is 0.1.
-#' @param conf.method Character. Method for estimating the uncertainty of the
-#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
-#' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
+#' @param thr A non-negative numeric value representing the threshold for dry days.
+#' Default is 0.1.
+#' @param conf.method Character. Options: "bootstrap" or "sandwich". Default is
+#' "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
-#' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
-#' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
+#' @param use.decluster Logical. If TRUE, keeps only the cluster maximum of
+#' consecutive wet days. Default is FALSE.
 #'
 #' @details
 #' The estimation process follows two steps:
@@ -88,10 +88,10 @@ simpleFit <- function(x,
     # in each cluster of consecutive wet days
     x.dec <- decluster(x, thr = thr)
     # Extract the magnitudes of the de-clustered wet days
-    magnitude <- x.dec[x.dec > thr]
+    magnitude <- x.dec[x.dec > thr] - thr
   } else {
     # if FALSE, we use all the wet days without de-clustering
-    magnitude <- wet.days
+    magnitude <- wet.days - thr
   }
 
   # Selection of t values: smaller t values are more stable for estimation
@@ -169,6 +169,7 @@ simpleFit <- function(x,
   res <- new(
     "HydroFit",
     rain_prob = p_rain,
+    thr = thr,
     magnitude_params = c(shape = final.shape, scale = final.scale),
     se_params = se,
     vcov = vcov,
@@ -188,6 +189,8 @@ simpleFit <- function(x,
 #' This function fits a complex mixture model to rainfall data. It separates
 #' dry days from wet days (Bernoulli) and models the wet days' magnitude using
 #' a weighted sum of two Gamma distributions (a Double Gamma mixture).
+#' To handle arbitrary threshold levels without bias, magnitudes are modeled as
+#' excesses over the threshold: \eqn{Y = X - \text{thr} \sim \text{Gamma}(\alpha, \beta)}.
 #'
 #' @param x A numeric vector of daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold for
@@ -228,7 +231,6 @@ simpleFit <- function(x,
 #' \code{t.grid}, and \code{phi_emp} to be accessible in the environment.
 #'
 #' @seealso \code{\link{simpleFit}}, \code{\link{ecf}}
-#'
 #' @export
 complexFit <- function(x,
                        thr = 0.1,
@@ -266,10 +268,10 @@ complexFit <- function(x,
     # in each cluster of consecutive wet days
     x.dec <- decluster(x, thr = thr)
     # Extract the magnitudes of the de-clustered wet days
-    magnitude <- x.dec[x.dec > thr]
+    magnitude <- x.dec[x.dec > thr] - thr
   } else {
     # if FALSE, we use all the wet days without de-clustering
-    magnitude <- wet.days
+    magnitude <- wet.days - thr
   }
 
   # Extract moments for initialization
@@ -369,6 +371,7 @@ complexFit <- function(x,
   res <- new(
     "HydroFit",
     rain_prob = p_rain,
+    thr = thr,
     magnitude_params = params,
     se_params = se,
     vcov = vcov,
@@ -388,6 +391,9 @@ complexFit <- function(x,
 #' Estimates a simple rainfall model combining a Bernoulli process for
 #' occurrence and a single Gamma distribution for rainfall magnitude using
 #' maximum likelihood estimation (MLE).
+#' To handle arbitrary threshold levels without bias,
+#' magnitudes are modeled as excesses over the threshold: \eqn{Y = X - \text{thr}
+#' \sim \text{Gamma}(\alpha, \beta)}.
 #'
 #' @details
 #' The model assumes two components:
@@ -471,15 +477,17 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
   # Avoid boundary values (0 or 1) for numerical stability
   p0 <- min(max(p0, 1e-6), 1 - 1e-6)
 
-  # Magnitude: Apply optional extreme value declustering filter
+  # De-clustering (optional): If decluster is provided, apply a simple de-clustering
   if (use.decluster) {
-    # If TRUE, apply runs-method declustering on the original series
+    # if TRUE, we apply a simple de-clustering by keeping only the maximum value
+    # in each cluster of consecutive wet days
     x.dec <- decluster(x, thr = thr)
-    # Retain only the independent storm peak values
-    magnitude <- x.dec[x.dec > thr]
+    # Extract the magnitudes of the de-clustered wet days
+    magnitude <- x.dec[x.dec > thr] - thr
   } else {
-    # If FALSE, use all available wet days without filtering
-    magnitude <- wet.days
+    # if FALSE, we use all the wet days without de-clustering
+    x.dec <- x
+    magnitude <- wet.days - thr
   }
 
   # Initial parameter estimation using method of moments
@@ -508,7 +516,7 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
   fit <- optim(
     theta.init,
     loglik,
-    x = x,
+    x = x.dec,
     thr = thr,
     complex = FALSE,
     method = "BFGS",
@@ -557,6 +565,7 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
   res <- new(
     "HydroFit",
     rain_prob = p,
+    thr = thr,
     magnitude_params = params,
     se_params = se,
     vcov = v.cov,
@@ -575,6 +584,9 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
 #' Estimates a rainfall model combining a Bernoulli process for occurrence
 #' and a two-component Gamma mixture for rainfall magnitude using
 #' maximum likelihood estimation (MLE).
+#' To handle arbitrary threshold levels without bias,
+#' magnitudes are modeled as excesses over the threshold: \eqn{Y = X - \text{thr}
+#' \sim \text{Gamma}(\alpha, \beta)}.
 #'
 #' @details
 #' The model assumes a two-stage structure:
@@ -658,15 +670,17 @@ complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
   # Avoid boundary values (0 or 1) for numerical stability
   p0 <- min(max(p0, 1e-6), 1 - 1e-6)
 
-  # Magnitude: Apply optional extreme value declustering filter
+  # De-clustering (optional): If decluster is provided, apply a simple de-clustering
   if (use.decluster) {
-    # If TRUE, apply runs-method declustering on the original series
+    # if TRUE, we apply a simple de-clustering by keeping only the maximum value
+    # in each cluster of consecutive wet days
     x.dec <- decluster(x, thr = thr)
-    # Retain only the independent storm peak values
-    magnitude <- x.dec[x.dec > thr]
+    # Extract the magnitudes of the de-clustered wet days
+    magnitude <- x.dec[x.dec > thr] - thr
   } else {
-    # If FALSE, use all available wet days without filtering
-    magnitude <- wet.days
+    # if FALSE, we use all the wet days without de-clustering
+    x.dec <- x
+    magnitude <- wet.days - thr
   }
 
   # Initial parameter estimation using method of moments
@@ -702,7 +716,7 @@ complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
   fit <- optim(
     theta.init,
     loglik,
-    x = x,
+    x = x.dec,
     thr = thr,
     complex = TRUE,
     method = "BFGS",
@@ -763,6 +777,7 @@ complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
   res <- new(
     "HydroFit",
     rain_prob = p,
+    thr = thr,
     magnitude_params = params,
     se_params = se,
     vcov = v.cov,

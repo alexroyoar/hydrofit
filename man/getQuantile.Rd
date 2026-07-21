@@ -2,38 +2,33 @@
 % Please edit documentation in R/aux_functions.R
 \name{getQuantile}
 \alias{getQuantile}
-\title{Quantile Function for Single and Mixture Gamma Distributions}
+\title{Calculate Rainfall Quantiles (Return Levels) Including Threshold}
 \usage{
-getQuantile(params, p)
+getQuantile(params, p, thr = 0)
 }
 \arguments{
-\item{params}{A numeric vector of distribution parameters.
-If \code{length(params) == 2}, it is treated as a single Gamma (\code{shape, scale}).
-If \code{length(params) == 5}, it is treated as a mixture Gamma
-(\code{w, alpha1, beta1, alpha2, beta2}).}
+\item{params}{A named numeric vector containing the fitted parameters of the
+magnitude model (2 parameters for Single Gamma, 5 for Mixture Gamma).}
 
-\item{p}{Numeric. The cumulative probability (e.g., 0.98 for a 50-year return period).}
+\item{p}{Numeric. Cumulative probability value between 0 and 1.}
+
+\item{thr}{Numeric. Non-negative threshold value used during model fitting.
+Default is 0.}
 }
 \value{
-A numeric value representing the rainfall magnitude (quantile)
-  for the given parameters and probability.
-  @importFrom numDeriv grad
+A numeric value representing the total rainfall magnitude (quantile) \eqn{x_p}.
 }
 \description{
-Calculates the quantile (inverse CDF) for either a standard Gamma
-distribution or a two-component Gamma mixture. This is a helper function
-designed to be used within the Delta Method for uncertainty propagation.
+Calculates the estimated total rainfall quantile for a given cumulative
+probability. It supports both Single Gamma and Mixture Gamma magnitude models,
+adding back the threshold to report absolute rainfall values rather than excesses.
 }
 \details{
-For the single Gamma case, it wraps \code{stats::qgamma}. For the mixture
-case, since no analytical inverse exists, it finds the root of the
-cumulative distribution function (CDF) numerically using \code{stats::uniroot}.
-The objective function for the root search is:
-\deqn{f(x) = [w \cdot F_1(x|\alpha_1, \beta_1) + (1-w) \cdot F_2(x|\alpha_2, \beta_2)] - p}
-where \eqn{p} is the target probability defined in the parent environment.
-}
-\note{
-This function relies on \code{p} being defined in the calling environment
-(usually \code{Quantile}), which is standard for internal functions called
-by \code{numDeriv::grad}.
+Magnitude parameters are estimated on excesses over a threshold:
+\eqn{Y = X - \text{thr} \sim \text{Gamma}(\alpha, \beta)}. This function computes
+the quantile of the excess distribution \eqn{y_p} and restores the total magnitude
+scale by adding back the threshold: \eqn{x_p = y_p + \text{thr}}.
+
+For Mixture Gamma models, the excess quantile \eqn{y_p} is solved numerically via:
+\deqn{w \cdot F_1(y|\alpha_1, \beta_1) + (1-w) \cdot F_2(y|\alpha_2, \beta_2) - p = 0}
 }

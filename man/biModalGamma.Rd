@@ -4,12 +4,12 @@
 \alias{biModalGamma}
 \title{Probability Density Function of a Bi-modal Gamma Mixture}
 \usage{
-biModalGamma(x, par)
+biModalGamma(x, params)
 }
 \arguments{
 \item{x}{Numeric vector of values at which to evaluate the density.}
 
-\item{par}{A named numeric vector containing \code{"w"} (weight of the
+\item{params}{A named numeric vector containing \code{"w"} (weight of the
 first component), \code{"alpha1"}, \code{"beta1"} (parameters for
 the first Gamma), and \code{"alpha2"}, \code{"beta2"} (parameters for
 the second Gamma).}

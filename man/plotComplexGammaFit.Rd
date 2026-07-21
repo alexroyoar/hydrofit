@@ -28,7 +28,7 @@ The function is used for its side effect of creating a plot. It returns
 \description{
 Visualizes the fit of a bimodal Gamma mixture model to rainfall data. It plots
 a density histogram of observations above a threshold and superimposes the
-theoretical mixture density curve.
+theoretical mixture density curve of the excess over the threshold.
 }
 \details{
 The function ensures professional aesthetics by:

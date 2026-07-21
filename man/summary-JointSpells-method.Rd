@@ -22,13 +22,13 @@ An object of class \code{summary.JointSpells}, which is a list containing:
 }
 }
 \description{
-Provides a comprehensive summary of bivariate spatial rainfall dependence, 
+Provides a comprehensive summary of bivariate spatial rainfall dependence,
 including the Coincidence Probability Index (CPI) and joint state transitions.
 }
 \details{
-This method categorizes the spatial dependence between station pairs by 
-applying thresholds to the CPI: "Weak" (0.0-0.2), "Moderate" (0.2-0.5), 
-"Strong" (0.5-0.8), and "Very Strong" (>0.8). It also organizes the 
+This method categorizes the spatial dependence between station pairs by
+applying thresholds to the CPI: "Weak" (0.0-0.2), "Moderate" (0.2-0.5),
+"Strong" (0.5-0.8), and "Very Strong" (>0.8). It also organizes the
 joint transition probabilities and state frequencies for reporting.
 }
 \examples{

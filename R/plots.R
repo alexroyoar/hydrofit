@@ -1,16 +1,16 @@
 #' Plot Gamma Distribution Fit for Rainfall Magnitudes
 #'
 #' @description
-#' Visualizes the fit of a Gamma distribution to observed rainfall data.
+#' Visualizes the fit of a Gamma distribution to observed excess rainfall data.
 #' The function plots a density histogram of magnitudes above a given threshold
 #' and superimposes the theoretical Gamma density curve using estimated parameters.
 #'
 #' @param x A numeric vector containing the rainfall series.
-#' @param fit A \code{HydroFit} object containing the estimated parameters,
+#' @param fit A \code{HydroFit} object containing the estimated parameters.
 #' @param thr A non-negative numeric value serving as the rainfall threshold.
 #'   Only values strictly greater than \code{thr} are plotted. Default is 0.1.
 #' @param legend Logical. If TRUE, legend will be displayed in the plot. Default
-#' is TRUE.
+#'   is TRUE.
 #' @param ... Additional graphical parameters passed to the underlying
 #'   \code{\link[graphics]{plot}} function (e.g., \code{main}, \code{xlab}, \code{xlim}).
 #'
@@ -36,9 +36,8 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Assuming you have a series 'rain_data' and fitted parameters 'my_params'
-#' my_params <- c(shape = 0.64, scale = 14.16)
-#' plotGammaFit(rain_data, params = my_params, xlab = "Precipitation (mm)")
+#' # Assuming you have a series 'rain_data' and a HydroFit object 'my_fit'
+#' plotGammaFit(rain_data, fit = my_fit, xlab = "Precipitation (mm)")
 #' }
 plotGammaFit <- function(x,
                          fit,
@@ -59,14 +58,15 @@ plotGammaFit <- function(x,
     stop("The 'fit' argument must be a 'HydroFit' object.")
   }
 
-  # Remove missing values
+  # Remove missing values and compute excesses over threshold Y = X - thr
   x <- x[!is.na(x)]
+  magnitude <- x[x > thr] - thr
 
-  # Filter magnitudes above the threshold
-  magnitude <- x[x > thr & !is.na(x)]
+  if (length(magnitude) == 0) {
+    stop("No values found strictly greater than the specified threshold.")
+  }
 
   # Margin adjustments
-  # old.par <- par(no.readonly = TRUE)
   old.par <- par(c("mar", "mgp", "las", "cex.lab"))
   on.exit(par(old.par))
   par(
@@ -76,11 +76,9 @@ plotGammaFit <- function(x,
     cex.lab = 1.1
   )
 
-  # Capture additional arguments for plot if provided
+  # Capture additional arguments for plot
   args <- list(...)
   plot_args <- args
-
-  # To avoid problems with multiple xlab
   plot_args$xlab <- NULL
 
   # Plot basis
@@ -99,20 +97,15 @@ plotGammaFit <- function(x,
     plot_args
   ))
 
-  # If xlab is provided, we add it manually with mgp
-  if (!is.null(args$xlab)) {
-    title(xlab = args$xlab, mgp = c(2.2, 0.6, 0))
-  }
+  # Set default xlab if none was provided by user
+  default_xlab <- paste0("Rainfall excess over ", thr, " mm")
+  xlab_to_use <- if (!is.null(args$xlab)) args$xlab else default_xlab
+  title(xlab = xlab_to_use, mgp = c(2.2, 0.6, 0))
 
   # Grid for the background
-  grid(
-    nx = NULL,
-    ny = NULL,
-    col = "lightgray",
-    lty = "dotted"
-  )
+  grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
 
-  # Histogram for the observed data
+  # Histogram for the observed excess data
   hist(
     magnitude,
     prob = TRUE,
@@ -127,6 +120,7 @@ plotGammaFit <- function(x,
   axis(2)
   box()
 
+  # Extract parameters from HydroFit object (S4 slot)
   params <- fit@magnitude_params
 
   # Theoretical gamma curve with estimated parameters
@@ -135,17 +129,22 @@ plotGammaFit <- function(x,
   lines(x.grid, y.theoric, col = "red", lwd = 2.5)
 
   if (legend) {
-    # Expression for legend
+    # Robust extraction of shape and scale parameters
+    sh_val <- if ("shape" %in% names(params)) params["shape"] else params[1]
+    sc_val <- if ("scale" %in% names(params)) params["scale"] else params[2]
+
     par_expressions <- as.expression(substitute(
       paste("Fitted model (", alpha, "=", a, ", ", beta, "=", b, ")"),
-      list(a = round(params["shape"], 2), b = round(params["scale"], 2))
+      list(
+        a = round(as.numeric(sh_val), 2),
+        b = round(as.numeric(sc_val), 2)
+      )
     ))
 
-    # Legend specifications
     legend(
       "topright",
       inset = c(0.05, 0.08),
-      legend = c("Observed data", par_expressions),
+      legend = c("Observed excesses", par_expressions),
       fill = c("skyblue", NA),
       pch = c(22, NA),
       border = c("black", NA),
@@ -156,8 +155,8 @@ plotGammaFit <- function(x,
       merge = TRUE
     )
   }
-  return(invisible(NULL))
 
+  return(invisible(NULL))
 }
 
 
@@ -166,7 +165,7 @@ plotGammaFit <- function(x,
 #' @description
 #' Visualizes the fit of a bimodal Gamma mixture model to rainfall data. It plots
 #' a density histogram of observations above a threshold and superimposes the
-#' theoretical mixture density curve.
+#' theoretical mixture density curve of the excess over the threshold.
 #'
 #' @param x A numeric vector containing the rainfall observations.
 #' @param fit A \code{HydroFit} object containing the estimated parameters using
@@ -227,7 +226,7 @@ plotComplexGammaFit <- function(x,
   x <- x[!is.na(x)]
 
   # Filter magnitudes above the threshold
-  magnitude <- x[x > thr & !is.na(x)]
+  magnitude <- x[x > thr & !is.na(x)] - thr
 
   # Margin adjustments
   # old.par <- par(no.readonly = TRUE)
@@ -341,7 +340,8 @@ plotComplexGammaFit <- function(x,
 #' Generates a side-by-side two-panel diagnostic visualization to assess the
 #' goodness-of-fit of the estimated Gamma or Double Gamma models.
 #'
-#' The first panel shows the Empirical Cumulative Distribution Function (ECDF)
+#' The first panel shows the Empirical Cumulative Distribution Function (ECDF) of
+#' the excess rainfall magnitudes (above a specified threshold) compared
 #' against the theoretical model. The second panel displays a
 #' Probability-Probability (P-P) plot to detect systematic biases or
 #' deviations in the distribution's tail.
@@ -395,7 +395,7 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
   on.exit(par(old.par))
 
   # Prepare data (Wet days only)
-  mag <- sort(x[x > thr])
+  mag <- sort(x[x > thr]) - thr
   n <- length(mag)
   prob_emp <- (1:n) / (n + 1)
 
@@ -404,9 +404,9 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
 
   # Modular Logic: Choose the right CDF function based on parameter length
   if (length(params) == 2) {
-    theo_cdf <- gammaCDF(mag, params)
+    theo_cdf <- gammaCDF(mag, params, thr)
   } else {
-    theo_cdf <- biModalCDF(mag, params)
+    theo_cdf <- biModalCDF(mag, params, thr)
   }
 
   # Setup Plotting Area

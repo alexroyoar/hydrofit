@@ -29,10 +29,13 @@ An S4 object of class \code{\link{HydroQuantile}} containing:
 Estimates rainfall quantiles (return levels) for a given cumulative probability
 and propagates parameter uncertainty using the Delta Method. This function
 automatically detects if the input is a single Gamma or a Mixture Gamma model.
+Automatically retrieves the model threshold from the fitted object.
 }
 \details{
-The function calculates the return level (quantile) \eqn{x_p}. While the
-underlying magnitude models are event-based, the reported \code{return_period}
+The function calculates the return level (quantile) \eqn{x_p}. Quantiles are
+calculated on the excess scale and automatically shifted back
+using the threshold stored in \code{fit@threshold} (\eqn{x_p = y_p + \text{thr}})
+While the underlying magnitude models are event-based, the reported \code{return_period}
 in the output is adjusted using the average rainfall frequency (\eqn{\lambda})
 and the chosen \code{scale} to ensure chronological consistency.
 

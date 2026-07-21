@@ -23,6 +23,7 @@ setClass("HydroBase", slots = c(n = "numeric"))
 #' standard errors are available.
 #'
 #' @slot rain_prob Numeric. Estimated probability of rainfall occurrence.
+#' @slot thr Numeric. Threshold used for fitting the model.
 #' @slot magnitude_params Numeric vector. Parameters of the fitted magnitude model
 #'   (e.g., mixture weights and Gamma distribution parameters).
 #' @slot se_params Numeric vector or NULL. Standard errors of the estimated parameters.
@@ -38,6 +39,7 @@ setClass(
   "HydroFit",
   slots = c(
     rain_prob = "numeric",
+    thr = "numeric",
     magnitude_params = "numeric",
     se_params = "numericOrNULL",
     vcov = "matrixOrNULL",
@@ -330,25 +332,25 @@ setMethod("plot", signature(x = "HydroFit", y = "numeric"),
 #' Extract Variance-Covariance Matrix from HydroFit Objects
 #'
 #' @description
-#' An S4 method that extracts the variance-covariance matrix of the main 
+#' An S4 method that extracts the variance-covariance matrix of the main
 #' parameters from a fitted \code{HydroFit} model object.
 #'
 #' @param object An object of class \code{HydroFit}.
 #'
 #' @details
-#' The variance-covariance matrix is typically computed during the optimization 
-#' process (e.g., using the Hessian matrix). If the model did not converge or 
-#' standard errors were not requested during the fit, this method may return 
+#' The variance-covariance matrix is typically computed during the optimization
+#' process (e.g., using the Hessian matrix). If the model did not converge or
+#' standard errors were not requested during the fit, this method may return
 #' \code{NULL}.
 #'
-#' @return A \code{matrix} of parameter variances and covariances, or \code{NULL} 
+#' @return A \code{matrix} of parameter variances and covariances, or \code{NULL}
 #' if not available.
 #'
 #' @importFrom stats vcov
-#' 
+#'
 #' @examples
 #' # Assuming 'res1' is a HydroFit object
-#' # vcov_mat <- vcov(res1)setGeneric("vcov") 
+#' # vcov_mat <- vcov(res1)setGeneric("vcov")
 setMethod("vcov", "HydroFit", function(object) object@vcov)
 
 
@@ -357,18 +359,18 @@ setMethod("vcov", "HydroFit", function(object) object@vcov)
 #' @param object An object of class \code{HydroFit}.
 #' @param ... Additional arguments (currently not used).
 #'
-#' @return An object of class \code{summary.HydroFit} containing a table of 
+#' @return An object of class \code{summary.HydroFit} containing a table of
 #' coefficients, standard errors, z-values, and p-values.
 setMethod("summary", "HydroFit", function(object, ...) {
-  
+
   # Extraer parámetros y errores
   params <- object@magnitude_params
   se <- object@se_params
-  
+
   if (!is.null(se)) {
     z_val <- params / se
     p_val <- 2 * (1 - pnorm(abs(z_val)))
-    
+
     coef_mat <- cbind(
       Estimate = params,
       `Std. Error` = se,
@@ -378,14 +380,14 @@ setMethod("summary", "HydroFit", function(object, ...) {
   } else {
     coef_mat <- cbind(Estimate = params)
   }
-  
+
   res <- list(
     rain_prob = object@rain_prob,
     coefficients = coef_mat,
     convergence = object@convergence,
     fitted_error = object@fitted_error
   )
-  
+
   class(res) <- "summary.HydroFit"
   return(res)
 })
@@ -394,30 +396,30 @@ setMethod("summary", "HydroFit", function(object, ...) {
 #' Summary of Rainfall Spells Statistics
 #'
 #' @description
-#' Provides a detailed statistical summary of dry and wet spells, including 
+#' Provides a detailed statistical summary of dry and wet spells, including
 #' transition probabilities, theoretical lengths, and persistence metrics.
 #'
 #' @param object An object of class \code{Spells}.
 #' @param ... Additional arguments (currently not used).
 #'
 #' @details
-#' The summary transforms the raw transition matrix into interpretable 
-#' climatological indices. It calculates the persistence (the probability 
-#' of remaining in the same state) and organizes theoretical mean lengths 
+#' The summary transforms the raw transition matrix into interpretable
+#' climatological indices. It calculates the persistence (the probability
+#' of remaining in the same state) and organizes theoretical mean lengths
 #' and variances into a structured format.
 #'
-#' @return Returns an object of class \code{summary.Spells}, which is a list 
+#' @return Returns an object of class \code{summary.Spells}, which is a list
 #' containing:
 #' \itemize{
 #'   \item \code{transitions}: The original 2x2 transition matrix.
-#'   \item \code{properties}: A data frame with mean length, variance, and 
+#'   \item \code{properties}: A data frame with mean length, variance, and
 #'   persistence for each state.
 #'   \item \code{p01}: Probability of transition from dry to wet.
 #'   \item \code{p11}: Probability of a wet day following a wet day.
 #' }
 #'
 #' @seealso \code{\linkS4class{Spells}}
-#' 
+#'
 #' @examples
 #' # Assuming 'spell_obj' is a Spells object
 #' # summary(spell_obj)
@@ -425,7 +427,7 @@ setMethod("summary", "Spells", function(object, ...) {
   # Compute persistence probabilities from the transition matrix
   persistence_dry <- object@transitions[1, 1]
   persistence_wet <- object@transitions[2, 2]
-  
+
   # Properties table with means, variances, and persistenceo
   prop_table <- data.frame(
     Mean_Length = object@averages,
@@ -433,7 +435,7 @@ setMethod("summary", "Spells", function(object, ...) {
     Persistence = c(persistence_dry, persistence_wet)
   )
   rownames(prop_table) <- c("Dry Spell", "Wet Spell")
-  
+
   res <- list(
     transitions = object@transitions,
     properties = prop_table,
@@ -448,16 +450,16 @@ setMethod("summary", "Spells", function(object, ...) {
 #' Summary of Joint Rainfall Spells Analysis
 #'
 #' @description
-#' Provides a comprehensive summary of bivariate spatial rainfall dependence, 
+#' Provides a comprehensive summary of bivariate spatial rainfall dependence,
 #' including the Coincidence Probability Index (CPI) and joint state transitions.
 #'
 #' @param object An object of class \code{JointSpells}.
 #' @param ... Additional arguments (currently not used).
 #'
 #' @details
-#' This method categorizes the spatial dependence between station pairs by 
-#' applying thresholds to the CPI: "Weak" (0.0-0.2), "Moderate" (0.2-0.5), 
-#' "Strong" (0.5-0.8), and "Very Strong" (>0.8). It also organizes the 
+#' This method categorizes the spatial dependence between station pairs by
+#' applying thresholds to the CPI: "Weak" (0.0-0.2), "Moderate" (0.2-0.5),
+#' "Strong" (0.5-0.8), and "Very Strong" (>0.8). It also organizes the
 #' joint transition probabilities and state frequencies for reporting.
 #'
 #' @return An object of class \code{summary.JointSpells}, which is a list containing:
@@ -470,16 +472,16 @@ setMethod("summary", "Spells", function(object, ...) {
 #' }
 #'
 #' @seealso \code{\linkS4class{JointSpells}}
-#' 
+#'
 #' @examples
 #' # Assuming 'joint_obj' is a JointSpells object
 #' # summary(joint_obj)
 setMethod("summary", "JointSpells", function(object, ...) {
   # Classify the spatial dependence level based on CPI thresholds
-  dep_level <- cut(object@cpi, 
-                   breaks = c(-Inf, 0.2, 0.5, 0.8, Inf), 
+  dep_level <- cut(object@cpi,
+                   breaks = c(-Inf, 0.2, 0.5, 0.8, Inf),
                    labels = c("Weak", "Moderate", "Strong", "Very Strong"))
-  
+
   res <- list(
     cpi = object@cpi,
     dep_level = dep_level,
@@ -494,17 +496,17 @@ setMethod("summary", "JointSpells", function(object, ...) {
 #' Summary of Rainfall Quantile Estimates
 #'
 #' @description
-#' Provides a formatted summary of estimated rainfall quantiles, including 
-#' return periods, standard errors, and 95% confidence intervals derived 
+#' Provides a formatted summary of estimated rainfall quantiles, including
+#' return periods, standard errors, and 95% confidence intervals derived
 #' via the Delta Method.
 #'
 #' @param object An object of class \code{HydroQuantile}.
 #' @param ... Additional arguments (currently not used).
 #'
 #' @details
-#' This method organizes the quantile estimation results into a structured 
-#' format. It highlights the relationship between the cumulative probability 
-#' (p) and the corresponding return level, providing a measure of uncertainty 
+#' This method organizes the quantile estimation results into a structured
+#' format. It highlights the relationship between the cumulative probability
+#' (p) and the corresponding return level, providing a measure of uncertainty
 #' through the standard error and confidence intervals.
 #'
 #' @return An object of class \code{summary.HydroQuantile}, which is a list containing:
@@ -516,19 +518,19 @@ setMethod("summary", "JointSpells", function(object, ...) {
 #' }
 #'
 #' @seealso \code{\linkS4class{HydroQuantile}}
-#' 
+#'
 #' @examples
 #' # Assuming 'quant_obj' is a HydroQuantile object
 #' # summary(quant_obj)
 setMethod("summary", "HydroQuantile", function(object,...) {
-  
+
   # Organize uncertainty metrics into a data frame for better presentation
   uncertainty_df <- data.frame(
     Std_Error = object@std_error,
     Lower_CI = object@ci_95[1],
     Upper_CI = object@ci_95[2]
   )
-  
+
   res <- list(
     model_type = object@model_type,
     cum_prob = object@cum_prob,
@@ -536,7 +538,7 @@ setMethod("summary", "HydroQuantile", function(object,...) {
     estimate = object@estimate,
     uncertainty = uncertainty_df
   )
-  
+
   class(res) <- "summary.HydroQuantile"
   return(res)
 })
@@ -544,8 +546,8 @@ setMethod("summary", "HydroQuantile", function(object,...) {
 #' Summary of Return Period Inference
 #'
 #' @description
-#' Provides a detailed summary of the estimated return period for a specific 
-#' rainfall threshold, including symmetric uncertainty bounds derived via the 
+#' Provides a detailed summary of the estimated return period for a specific
+#' rainfall threshold, including symmetric uncertainty bounds derived via the
 #' standard Delta Method.
 #'
 #' @param object An object of class \code{HydroInference}.
@@ -560,14 +562,14 @@ setMethod("summary", "HydroQuantile", function(object,...) {
 #' }
 #'
 setMethod("summary", "HydroInference", function(object, ...) {
-  
+
   # Estructura de incertidumbre normal (lineal) tal cual está en el objeto
   uncertainty_df <- data.frame(
     Std_Error = object@std_error,
     Lower_CI = object@ci_95[1],
     Upper_CI = object@ci_95[2]
   )
-  
+
   res <- list(
     model_type = object@model_type,
     scale = object@scale,
@@ -575,7 +577,7 @@ setMethod("summary", "HydroInference", function(object, ...) {
     estimate = object@return_period,
     uncertainty = uncertainty_df
   )
-  
+
   class(res) <- "summary.HydroInference"
   return(res)
 })

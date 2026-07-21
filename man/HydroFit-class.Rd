@@ -24,6 +24,8 @@ standard errors are available.
 \describe{
 \item{\code{rain_prob}}{Numeric. Estimated probability of rainfall occurrence.}
 
+\item{\code{thr}}{Numeric. Threshold used for fitting the model.}
+
 \item{\code{magnitude_params}}{Numeric vector. Parameters of the fitted magnitude model
 (e.g., mixture weights and Gamma distribution parameters).}
 

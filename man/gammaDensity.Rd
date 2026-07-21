@@ -4,12 +4,12 @@
 \alias{gammaDensity}
 \title{Probability Density Function of a Gamma Distribution}
 \usage{
-gammaDensity(x, par)
+gammaDensity(x, params)
 }
 \arguments{
 \item{x}{Numeric vector of values at which to evaluate the density.}
 
-\item{par}{A named numeric vector containing \code{"shape"} and \code{"scale"}.}
+\item{params}{A named numeric vector containing \code{"shape"} and \code{"scale"}.}
 }
 \value{
 A numeric vector of the same length as \code{x}.

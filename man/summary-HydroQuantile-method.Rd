@@ -21,14 +21,14 @@ An object of class \code{summary.HydroQuantile}, which is a list containing:
 }
 }
 \description{
-Provides a formatted summary of estimated rainfall quantiles, including 
-return periods, standard errors, and 95% confidence intervals derived 
+Provides a formatted summary of estimated rainfall quantiles, including
+return periods, standard errors, and 95% confidence intervals derived
 via the Delta Method.
 }
 \details{
-This method organizes the quantile estimation results into a structured 
-format. It highlights the relationship between the cumulative probability 
-(p) and the corresponding return level, providing a measure of uncertainty 
+This method organizes the quantile estimation results into a structured
+format. It highlights the relationship between the cumulative probability
+(p) and the corresponding return level, providing a measure of uncertainty
 through the standard error and confidence intervals.
 }
 \examples{

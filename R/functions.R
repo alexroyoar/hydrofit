@@ -57,6 +57,7 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' Estimates rainfall quantiles (return levels) for a given cumulative probability
 #' and propagates parameter uncertainty using the Delta Method. This function
 #' automatically detects if the input is a single Gamma or a Mixture Gamma model.
+#' Automatically retrieves the model threshold from the fitted object.
 #'
 #' @param fit A \code{HydroFit} object containing the estimated parameters,
 #'    covariance matrix, and rainfall frequency.
@@ -66,8 +67,10 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #'    \code{"annual"} (default), \code{"monthly"}, or \code{"daily"}.
 #'
 #' @details
-#' The function calculates the return level (quantile) \eqn{x_p}. While the
-#' underlying magnitude models are event-based, the reported \code{return_period}
+#' The function calculates the return level (quantile) \eqn{x_p}. Quantiles are
+#' calculated on the excess scale and automatically shifted back
+#' using the threshold stored in \code{fit@threshold} (\eqn{x_p = y_p + \text{thr}})
+#' While the underlying magnitude models are event-based, the reported \code{return_period}
 #' in the output is adjusted using the average rainfall frequency (\eqn{\lambda})
 #' and the chosen \code{scale} to ensure chronological consistency.
 #'
@@ -87,7 +90,7 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' }
 #'
 #' @seealso \code{\link{HydroFit}}, \code{\link{cumprob}}
-#' 
+#'
 #' @importFrom numDeriv grad
 #'
 #' @examples
@@ -99,7 +102,9 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' }
 #'
 #' @export
-Quantile <- function(fit, p = 0.95, scale = c("annual", "monthly", "daily")) {
+Quantile <- function(fit,
+                     p = 0.95,
+                     scale = c("annual", "monthly", "daily")) {
   # Input validation
   if (!inherits(fit, "HydroFit")) {
     stop("The 'fit' argument must be a 'HydroFit' object.")
@@ -107,26 +112,40 @@ Quantile <- function(fit, p = 0.95, scale = c("annual", "monthly", "daily")) {
   if (!is.numeric(p) || p <= 0 || p >= 1) {
     stop("The 'p' argument must be a numeric value between 0 and 1.")
   }
-  # Read the scale argument entered by the user
-  scale <- match.arg(scale)
-  sc <- switch(scale, "annual" = 365.25, "monthly" = 365.25 / 12, "daily" = 1)
 
-  # Quantile function for the Gamma distribution given the fitted parameters
+  # Temporal scale multiplier selection
+  scale <- match.arg(scale)
+  sc <- switch(scale,
+               "annual"  = 365.25,
+               "monthly" = 365.25 / 12,
+               "daily"   = 1)
+
+  # Extract parameters and model threshold directly from the S4 object
   theta_hat <- fit@magnitude_params
   v.cov <- fit@vcov
-  qq <- getQuantile(theta_hat, p = p)
+  thr <- fit@thr
+
+  # Point estimate of the total rainfall quantile (excess + threshold)
+  qq <- getQuantile(theta_hat, p = p, thr = thr)
+
+  # Calculate event rate and corresponding return period
   lambda <- fit@rain_prob * sc
   rp <- -1 / (lambda * log(p))
   npars <- length(theta_hat)
 
-  # Jacobian of the quantile function
-  grad_q <- numDeriv::grad(func = getQuantile, x = theta_hat, p = p)
+  # Compute Jacobian (gradient vector) with exact threshold bound
+  grad_q <- numDeriv::grad(
+    func = getQuantile,
+    x = theta_hat,
+    p = p,
+    thr = thr
+  )
 
-  # Variance propagation using Delta Method
+  # Variance propagation via Delta Method
   varq <- t(grad_q) %*% v.cov %*% grad_q
   se_q <- sqrt(as.numeric(varq))
 
-  # Return the results
+  # Assemble S4 return object
   res <- new(
     "HydroQuantile",
     cum_prob = p,
@@ -139,7 +158,6 @@ Quantile <- function(fit, p = 0.95, scale = c("annual", "monthly", "daily")) {
 
   return(res)
 }
-
 
 #' Calculate Cumulative Probability for Return Periods
 #'
@@ -225,7 +243,7 @@ cumprob <- function(rain_prob,
 #' propagated from the parameter covariance matrix \eqn{\Sigma} to the RP
 #' estimate using the Delta Method.
 #'
-#' @importFrom numDeriv grad 
+#' @importFrom numDeriv grad
 #'
 #' @return A list (or optionally an S4 object) containing:
 #' \itemize{
@@ -250,11 +268,11 @@ returnPeriod <- function(fit, x, scale = c("annual", "monthly", "daily")) {
   lambda <- fit@rain_prob * sc
 
   # Point estimate
-  est.rp <- rp.mapping(theta.hat, x, lambda)
+  est.rp <- rp.mapping(params = theta.hat, x.val = x, lam = lambda, thr = fit@thr)
 
   # Delta Method: Gradient of the RP function with respect to theta
   grad <- numDeriv::grad(func = rp.mapping, x = theta.hat,
-                            thr = x, lam = lambda)
+                         x.val = x, lam = lambda, thr = fit@thr)
 
   # Variance calculation: t(grad) %*% Sigma %*% grad
   variance <- t(grad) %*% v.cov %*% grad
@@ -285,11 +303,11 @@ returnPeriod <- function(fit, x, scale = c("annual", "monthly", "daily")) {
 #' as a named vector.
 #'
 #' @param x Numeric vector of values at which to evaluate the density.
-#' @param par A named numeric vector containing \code{"shape"} and \code{"scale"}.
+#' @param params A named numeric vector containing \code{"shape"} and \code{"scale"}.
 #'
 #' @return A numeric vector of the same length as \code{x}.
-gammaDensity <- function(x, par) {
-  dgamma(x, shape = par["shape"], scale = par["scale"])
+gammaDensity <- function(x, params) {
+  dgamma(x, shape = params["shape"], scale = params["scale"])
 }
 
 #' Probability Density Function of a Bi-modal Gamma Mixture
@@ -299,17 +317,17 @@ gammaDensity <- function(x, par) {
 #' specified points.
 #'
 #' @param x Numeric vector of values at which to evaluate the density.
-#' @param par A named numeric vector containing \code{"w"} (weight of the
+#' @param params A named numeric vector containing \code{"w"} (weight of the
 #'   first component), \code{"alpha1"}, \code{"beta1"} (parameters for
 #'   the first Gamma), and \code{"alpha2"}, \code{"beta2"} (parameters for
 #'   the second Gamma).
 #'
 #' @return A numeric vector representing the weighted sum of the two
 #'   Gamma densities.
-biModalGamma <- function(x, par) {
-  w <- par["w"]
-  w * dgamma(x, shape = par["alpha1"], scale = par["beta1"]) +
-    (1 - w) * dgamma(x, shape = par["alpha2"], scale = par["beta2"])
+biModalGamma <- function(x, params) {
+  w <- params["w"]
+  w * dgamma(x, shape = params["alpha1"], scale = params["beta1"]) +
+    (1 - w) * dgamma(x, shape = params["alpha2"], scale = params["beta2"])
 }
 
 
@@ -389,15 +407,14 @@ decluster <- function(x, thr = 0.1, gap = 2) {
 }
 
 
-
 #' Evaluation of Rainfall Mixture Models using Anderson-Darling and Kullback-Leibler
 #'
 #' @title Evaluation of Rainfall Mixture Models using Anderson-Darling and Kullback-Leibler
 #'
 #' @description
-#' Evaluates and compares four candidate rainfall magnitude models (Simple Gamma 
-#' and Double Gamma mixture, fitted via Empirical Characteristic Function [ECF] 
-#' and Maximum Likelihood Estimation [MLE]) using two complementary goodness-of-fit 
+#' Evaluates and compares four candidate rainfall magnitude models (Simple Gamma
+#' and Double Gamma mixture, fitted via Empirical Characteristic Function [ECF]
+#' and Maximum Likelihood Estimation [MLE]) using two complementary goodness-of-fit
 #' metrics: the Anderson-Darling (AD) statistic and the Kullback-Leibler (KL) divergence.
 #'
 #' @param x A numeric vector of daily rainfall observations.
@@ -405,37 +422,37 @@ decluster <- function(x, thr = 0.1, gap = 2) {
 #'   which observations are treated as dry days (no rain). Default is 0.1.
 #'
 #' @details
-#' The evaluation focuses exclusively on positive rainfall amounts 
+#' The evaluation focuses exclusively on positive rainfall amounts
 #' (wet days, \eqn{x > \text{thr}}):
-#' 
+#'
 #' \bold{1. Anderson-Darling Statistic (AD):}
-#' Measures the distance between the theoretical cumulative distribution function (CDF), 
-#' \eqn{F(x)}, and the empirical CDF, \eqn{F_n(x)}. It places heavier weight on the tails 
+#' Measures the distance between the theoretical cumulative distribution function (CDF),
+#' \eqn{F(x)}, and the empirical CDF, \eqn{F_n(x)}. It places heavier weight on the tails
 #' of the distribution, making it suitable for evaluating extreme precipitation events:
 #' \deqn{A^2 = -n - \frac{1}{n} \sum_{i=1}^n (2i - 1) \left[ \ln F(x_{(i)}) + \ln(1 - F(x_{(n-i+1)})) \right]}
 #' where \eqn{x_{(i)}} represents the sorted wet-day observations.
 #'
 #' \bold{2. Kullback-Leibler Divergence (KL):}
-#' Quantifies the information loss when approximating the true data-generating process 
-#' (estimated via a non-parametric Kernel Density Estimator, \eqn{f(x)}) with the 
+#' Quantifies the information loss when approximating the true data-generating process
+#' (estimated via a non-parametric Kernel Density Estimator, \eqn{f(x)}) with the
 #' parametric model density \eqn{g(x)}:
 #' \deqn{D_{\text{KL}}(f \parallel g) = \int f(x) \ln\left(\frac{f(x)}{g(x)}\right) dx}
 #' Integration is performed numerically using the trapezoidal rule across a fine grid.
 #'
 #' @return A \code{data.frame} with 4 rows (one per fitted model) and 2 columns:
 #' \itemize{
-#'   \item \code{AD}: Anderson-Darling test statistic (lower values indicate a 
+#'   \item \code{AD}: Anderson-Darling test statistic (lower values indicate a
 #'                    better fit in tails).
-#'   \item \code{KL}: Kullback-Leibler divergence relative to empirical density 
+#'   \item \code{KL}: Kullback-Leibler divergence relative to empirical density
 #'                    (lower values indicate higher information preservation).
 #' }
 #'
 #' @references
-#' Anderson, T. W., & Darling, D. A. (1952). Asymptotic theory of certain "goodness 
-#' of fit" criteria based on stochastic processes. \emph{The Annals of Mathematical 
+#' Anderson, T. W., & Darling, D. A. (1952). Asymptotic theory of certain "goodness
+#' of fit" criteria based on stochastic processes. \emph{The Annals of Mathematical
 #' Statistics}, 23(2), 193-212. \doi{10.1214/aoms/1177729437}
 #'
-#' Kullback, S., & Leibler, R. A. (1951). On information and sufficiency. 
+#' Kullback, S., & Leibler, R. A. (1951). On information and sufficiency.
 #' \emph{The Annals of Mathematical Statistics}, 22(1), 79-86. \doi{10.1214/aoms/1177729694}
 #'
 #' @export
@@ -447,80 +464,80 @@ checkModels <- function(x, thr = 0.1) {
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-  
+
   suppressWarnings({
     # Fit all four candidate models
     m_s_ecf <- simpleFit(x, thr = thr)
     m_c_ecf <- complexFit(x, thr = thr)
     m_s_mle <- simpleFitMLE(x, thr = thr)
     m_c_mle <- complexFitMLE(x, thr = thr)
-    
+
     fits <- list(
       "ECF_Simple"  = m_s_ecf,
       "ECF_Complex" = m_c_ecf,
       "MLE_Simple"  = m_s_mle,
       "MLE_Complex" = m_c_mle
     )
-    
+
     # Prepare data for evaluation (Wet days only)
     x.wet <- sort(x[x > thr & !is.na(x)])
-    n.wet <- length(x.wet)
-    
+    y.wet <- x.wet - thr
+    n.wet <- length(y.wet)
+
     if (n.wet < 5) {
       stop("Insufficient wet day observations above threshold.")
     }
-    
+
     # Non-parametric empirical density (Kernel) for Kullback-Leibler divergence
-    dens.emp <- stats::density(x.wet,
-                               from = min(x.wet),
-                               to = max(x.wet),
+    dens.emp <- stats::density(y.wet,
+                               from = min(y.wet),
+                               to = max(y.wet),
                                n = 512)
-    grid_x <- dens.emp$x
-    f_emp <- pmax(dens.emp$y, 1e-12) # Safeguard against zero density
-    dx <- grid_x[2] - grid_x[1]
-    
+    grid_y <- dens.emp$x
+    f_emp <- pmax(dens.emp$y, 1e-12)
+    dy <- grid_y[2] - grid_y[1]
+
     # Evaluate AD and KL for each model
     results <- lapply(names(fits), function(mname) {
       obj <- fits[[mname]]
       p_mag <- obj@magnitude_params
-      
+
       # Compute CDF and PDF based on model structure
       if (length(p_mag) == 2) {
         # Simple Gamma Magnitude
-        cdfs <- gammaCDF(x.wet, p_mag)
-        dens <- stats::dgamma(grid_x, shape = p_mag["shape"], scale = p_mag["scale"])
+        cdfs <- stats::pgamma(y.wet, shape = p_mag["shape"], scale = p_mag["scale"])
+        dens <- stats::dgamma(grid_y, shape = p_mag["shape"], scale = p_mag["scale"])
       } else {
         # Double Gamma Mixture Magnitude
-        cdfs <- biModalCDF(x.wet, p_mag)
-        dens <- p_mag["w"] * stats::dgamma(grid_x, p_mag["alpha1"], scale = p_mag["beta1"]) +
-          (1 - p_mag["w"]) * stats::dgamma(grid_x, p_mag["alpha2"], scale = p_mag["beta2"])
+        cdfs <- biModalCDF(y.wet, p_mag, thr = 0)
+        dens <- biModalGamma(grid_y, p_mag)
       }
-      
+
       # Anderson-Darling Statistic (AD)
       # Truncate CDF values away from 0 and 1 for numerical stability in log
       cdfs_bounded <- pmin(pmax(cdfs, 1e-10), 1 - 1e-10)
       idx <- 1:n.wet
-      ad_stat <- -n.wet - (1 / n.wet) * sum((2 * idx - 1) * 
+      ad_stat <- -n.wet - (1 / n.wet) * sum((2 * idx - 1) *
                                               (log(cdfs_bounded) + log(1 - cdfs_bounded[n.wet - idx + 1])))
-      
+
       # Kullback-Leibler Divergence (KL)
       g_model <- pmax(dens, 1e-12)
       integrand <- f_emp * log(f_emp / g_model)
       # Trapezoidal numerical integration
-      kl_div <- sum((integrand[-1] + integrand[-length(integrand)]) / 2) * dx
+      kl_div <- sum((integrand[-1] + integrand[-length(integrand)]) / 2) * dy
       kl_div <- max(0, kl_div)
-      
+
       data.frame(
         AD = round(ad_stat, 4),
         KL = round(kl_div, 4),
         row.names = mname
       )
     })
-    
+
     # Assemble final 4x2 data frame
     res <- do.call(rbind, results)
-    
+
   })
-  
+
   return(res)
 }

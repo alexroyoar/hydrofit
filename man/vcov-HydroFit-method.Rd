@@ -10,20 +10,20 @@
 \item{object}{An object of class \code{HydroFit}.}
 }
 \value{
-A \code{matrix} of parameter variances and covariances, or \code{NULL} 
+A \code{matrix} of parameter variances and covariances, or \code{NULL}
 if not available.
 }
 \description{
-An S4 method that extracts the variance-covariance matrix of the main 
+An S4 method that extracts the variance-covariance matrix of the main
 parameters from a fitted \code{HydroFit} model object.
 }
 \details{
-The variance-covariance matrix is typically computed during the optimization 
-process (e.g., using the Hessian matrix). If the model did not converge or 
-standard errors were not requested during the fit, this method may return 
+The variance-covariance matrix is typically computed during the optimization
+process (e.g., using the Hessian matrix). If the model did not converge or
+standard errors were not requested during the fit, this method may return
 \code{NULL}.
 }
 \examples{
 # Assuming 'res1' is a HydroFit object
-# vcov_mat <- vcov(res1)setGeneric("vcov") 
+# vcov_mat <- vcov(res1)setGeneric("vcov")
 }

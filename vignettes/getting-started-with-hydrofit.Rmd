@@ -147,7 +147,7 @@ considered dry.
 For wet days, we model the rainfall magnitude ($x$). The core of the intensity model 
 is the **Gamma distribution**, whose probability density function (PDF) is defined as:
 
-$$f(x | \alpha, \beta) = \frac{1}{\beta^\alpha \Gamma(\alpha)} x^{\alpha - 1} e^{-x/\beta}, \quad x > 0$$
+$$f(x - \text{thr} | \alpha, \beta) = \frac{1}{\beta^\alpha \Gamma(\alpha)} x^{\alpha - 1} e^{-x/\beta}, \quad x > 0$$
 
 Where:
 
@@ -185,7 +185,7 @@ The package provides two main fitting functions:
 
 * `complexFit()`: Fits a weighted mixture of two Gamma distributions for bi-modal or heavy-tailed regimes.
 
-$$f(x | \theta) = w \cdot f_1(x | \alpha_1, \beta_1) + (1 - w) \cdot f_2(x | \alpha_2, \beta_2)$$
+$$f(x - \text{thr}  | \theta) = w \cdot f_1(x | \alpha_1, \beta_1) + (1 - w) \cdot f_2(x | \alpha_2, \beta_2)$$
 
 ### 3. Alternative Estimation: Maximum Likelihood (MLE) {.unnumbered}
 
@@ -223,12 +223,14 @@ we will create a synthetic tuple of 30 years of data.
 
 ```{r}
 set.seed(123) # for reproducibility
+
 # First series: simple Gamma distribution for the first 1050 days, then zeros
-serie <- c(rgamma(1050, 2, 0.5))
+serie <- c(rgamma(1050, shape = 2, scale = 0.5))
 serie <- c(serie, rep(0, 9950))
 
 # Second series: mixture of two Gamma distributions for the first 2200 days, then zeros
-serie2 <- c(rgamma(2100, 3.5, 0.9), rgamma(100, 32, 1.2))
+serie2 <- c(rgamma(2100, shape = 2, scale = 2), 
+            rgamma(100, shape = 10, scale = 3))
 serie2 <- c(serie2, rep(0, 8800))
 
 # Combine into a data frame
@@ -237,6 +239,7 @@ xdat <- data.frame(
   x = serie,
   y = serie2
 )
+
 ```
 
 Now we can fit a *HydroFit* model to the data. In this case, we will fit a simple 
@@ -689,7 +692,7 @@ using the `returnPeriod()` function, which also uses the Delta Method to propaga
 the uncertainty. 
 ```{r}
 # Calculate the return period for a given magnitude
-returnPeriod(fit2, x = 120)
+returnPeriod(fit2, x = 150)
 ```
 
 We can also visualize the magnitude-duration curves and their confidence intervals 

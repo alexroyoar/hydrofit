@@ -31,6 +31,9 @@ An object of class \code{HydroFit} containing:
 Estimates a rainfall model combining a Bernoulli process for occurrence
 and a two-component Gamma mixture for rainfall magnitude using
 maximum likelihood estimation (MLE).
+To handle arbitrary threshold levels without bias,
+magnitudes are modeled as excesses over the threshold: \eqn{Y = X - \text{thr}
+\sim \text{Gamma}(\alpha, \beta)}.
 }
 \details{
 The model assumes a two-stage structure:

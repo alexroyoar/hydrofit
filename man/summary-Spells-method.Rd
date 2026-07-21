@@ -12,24 +12,24 @@
 \item{...}{Additional arguments (currently not used).}
 }
 \value{
-Returns an object of class \code{summary.Spells}, which is a list 
+Returns an object of class \code{summary.Spells}, which is a list
 containing:
 \itemize{
   \item \code{transitions}: The original 2x2 transition matrix.
-  \item \code{properties}: A data frame with mean length, variance, and 
+  \item \code{properties}: A data frame with mean length, variance, and
   persistence for each state.
   \item \code{p01}: Probability of transition from dry to wet.
   \item \code{p11}: Probability of a wet day following a wet day.
 }
 }
 \description{
-Provides a detailed statistical summary of dry and wet spells, including 
+Provides a detailed statistical summary of dry and wet spells, including
 transition probabilities, theoretical lengths, and persistence metrics.
 }
 \details{
-The summary transforms the raw transition matrix into interpretable 
-climatological indices. It calculates the persistence (the probability 
-of remaining in the same state) and organizes theoretical mean lengths 
+The summary transforms the raw transition matrix into interpretable
+climatological indices. It calculates the persistence (the probability
+of remaining in the same state) and organizes theoretical mean lengths
 and variances into a structured format.
 }
 \examples{

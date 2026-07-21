@@ -21,7 +21,7 @@ An object of class \code{summary.HydroInference}, containing:
 }
 }
 \description{
-Provides a detailed summary of the estimated return period for a specific 
-rainfall threshold, including symmetric uncertainty bounds derived via the 
+Provides a detailed summary of the estimated return period for a specific
+rainfall threshold, including symmetric uncertainty bounds derived via the
 standard Delta Method.
 }

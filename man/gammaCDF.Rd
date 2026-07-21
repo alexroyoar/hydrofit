@@ -4,13 +4,15 @@
 \alias{gammaCDF}
 \title{Cumulative Distribution Function of a Gamma Distribution}
 \usage{
-gammaCDF(x, par)
+gammaCDF(x, par, thr)
 }
 \arguments{
 \item{x}{A numeric vector of values (e.g., rainfall magnitudes)
 at which to evaluate the CDF.}
 
 \item{par}{A named numeric vector containing \code{"shape"} and \code{"scale"}.}
+
+\item{thr}{The threshold value for the CDF calculation.}
 }
 \value{
 A numeric vector representing the cumulative probabilities.

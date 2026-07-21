@@ -23,7 +23,8 @@ No return value. This function is called for its side effect
 Generates a side-by-side two-panel diagnostic visualization to assess the
 goodness-of-fit of the estimated Gamma or Double Gamma models.
 
-The first panel shows the Empirical Cumulative Distribution Function (ECDF)
+The first panel shows the Empirical Cumulative Distribution Function (ECDF) of
+the excess rainfall magnitudes (above a specified threshold) compared
 against the theoretical model. The second panel displays a
 Probability-Probability (P-P) plot to detect systematic biases or
 deviations in the distribution's tail.

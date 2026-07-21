@@ -11,8 +11,8 @@ getProbability(params, x)
 \itemize{
   \item For single Gamma (length 2): \code{c(shape, scale)}
   \item For mixture Gamma (length 5): \code{c(w, alpha1, beta1, alpha2, beta2)},
-        where \code{w} is the mixture weight, \code{alpha1} and \code{beta1} are 
-        the shape and scale for the first component, and \code{alpha2} and 
+        where \code{w} is the mixture weight, \code{alpha1} and \code{beta1} are
+        the shape and scale for the first component, and \code{alpha2} and
         \code{beta2} for the second component.
 }}
 
@@ -20,7 +20,7 @@ getProbability(params, x)
 at which to evaluate the cumulative probability.}
 }
 \value{
-A numeric vector of the same length as \code{x} containing the calculated 
+A numeric vector of the same length as \code{x} containing the calculated
   cumulative probabilities \eqn{P(X \le x)}.
 }
 \description{

@@ -44,6 +44,8 @@ A list containing:
 This function fits a complex mixture model to rainfall data. It separates
 dry days from wet days (Bernoulli) and models the wet days' magnitude using
 a weighted sum of two Gamma distributions (a Double Gamma mixture).
+To handle arbitrary threshold levels without bias, magnitudes are modeled as
+excesses over the threshold: \eqn{Y = X - \text{thr} \sim \text{Gamma}(\alpha, \beta)}.
 }
 \details{
 The function follows a two-stage estimation:

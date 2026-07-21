@@ -2,40 +2,39 @@
 % Please edit documentation in R/aux_functions.R
 \name{rp.mapping}
 \alias{rp.mapping}
-\title{Map Distribution Parameters to Return Period}
+\title{Calculate Return Period for a Given Precipitation Magnitude}
 \usage{
-rp.mapping(params, thr, lam)
+rp.mapping(params, x.val, lam, thr = 0)
 }
 \arguments{
-\item{params}{Numeric vector. The fitted parameters of the magnitude model.
-Can be length 2 (Single Gamma: \code{shape, scale}) or
-length 5 (Mixture Gamma: \code{w, alpha1, beta1, alpha2, beta2}).}
+\item{params}{A named numeric vector containing the fitted parameters of the
+magnitude model (Gamma or Mixture Gamma).}
 
-\item{thr}{Numeric. The rainfall magnitude (depth) for which the
-return period is being calculated.}
+\item{x.val}{Numeric. The total precipitation magnitude for which the return
+period is to be calculated.}
 
-\item{lam}{Numeric. The adjusted rainfall frequency (\eqn{\lambda}) for the
-chosen time scale (e.g., \code{fit@rain_prob * 365.25} for annual scale).}
+\item{lam}{Numeric. The rate parameter \eqn{\lambda}, representing the average
+number of wet events per scale period (e.g., per year or month).}
+
+\item{thr}{Numeric. The non-negative threshold value used to define excess magnitudes.
+Default is 0.}
 }
 \value{
 A numeric value representing the estimated return period.
 }
 \description{
-An internal helper function that converts rainfall magnitude distribution
-parameters into a chronological return period. This function is primarily
-designed to be used as the objective function for numerical differentiation
-(Delta Method) to estimate the uncertainty of a return period.
+Maps a precipitation magnitude (total rainfall amount) to its corresponding
+return period based on a fitted magnitude distribution and event occurrence
+frequency.
 }
 \details{
-The function first calculates the cumulative probability \eqn{p = F(x|\theta)}
-using \code{\link{getProbability}}. It then applies the inverse of the
-Poisson-process extreme value formula:
-\deqn{RP = -\frac{1}{\lambda \cdot \log(p)}}
-
-To ensure numerical stability during optimization or differentiation,
-probabilities are clamped to the interval \eqn{[10^{-12}, 1 - 10^{-12}]}
-to avoid infinite values resulting from \eqn{\log(0)} or \eqn{\log(1)}.
+Since rainfall magnitudes are modeled as excesses over a given threshold
+\eqn{Y = X - \text{thr} \sim \text{Gamma}(\alpha, \beta)}, the magnitude
+\code{x} is first converted into an excess value \eqn{y = x - \text{thr}}.
+The cumulative probability \eqn{F(y)} is then evaluated using the theoretical
+CDF, and inverted via the Poisson process formula:
+\deqn{RP = -\frac{1}{\lambda \cdot \ln(F(y))}}
 }
 \seealso{
-\code{\link{getProbability}}, \code{\link{InferenceRP}}
+\code{\link{getProbability}}, \code{\link{returnPeriod}}
 }

@@ -15,17 +15,16 @@ simpleFit(
 \arguments{
 \item{x}{A numeric vector representing daily rainfall observations.}
 
-\item{thr}{A non-negative numeric value representing the threshold below
-which observations are considered "no rain" (dry days). Default is 0.1.}
+\item{thr}{A non-negative numeric value representing the threshold for dry days.
+Default is 0.1.}
 
-\item{conf.method}{Character. Method for estimating the uncertainty of the
-parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
-"sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".}
+\item{conf.method}{Character. Options: "bootstrap" or "sandwich". Default is
+"bootstrap".}
 
 \item{na.rm}{Logical. If missing values should be ignored. Default is TRUE.}
 
-\item{use.decluster}{Logical. If TRUE, applies a simple de-clustering by keeping
-only the maximum value in each cluster of consecutive wet days. Default is FALSE.}
+\item{use.decluster}{Logical. If TRUE, keeps only the cluster maximum of
+consecutive wet days. Default is FALSE.}
 }
 \value{
 A list containing:
@@ -39,11 +38,12 @@ A list containing:
 }
 }
 \description{
-This function fits a mixture model to rainfall data by separating the
-occurrence of events (binary) from their magnitude (continuous). The
-magnitude is modeled using a Gamma distribution, with parameters estimated
-by minimizing the logarithm of the distance between the empirical and theoretical
-characteristic functions.
+Fits a mixture model to rainfall data by separating event occurrence (Bernoulli)
+from event magnitude (Gamma). To handle arbitrary threshold levels without bias,
+magnitudes are modeled as excesses over the threshold: \eqn{Y = X - \text{thr}
+\sim \text{Gamma}(\alpha, \beta)}.
+Parameters are estimated in the frequency domain using the Empirical Characteristic
+Function (ECF).
 }
 \details{
 The estimation process follows two steps:

@@ -160,11 +160,14 @@ objectiveFun.complex <- function(params, t.grid, phi_emp) {
 #' @param x A numeric vector of values (e.g., rainfall magnitudes)
 #'   at which to evaluate the CDF.
 #' @param par A named numeric vector containing \code{"shape"} and \code{"scale"}.
+#' @param thr  The threshold value for the CDF calculation.
 #'
 #' @return A numeric vector representing the cumulative probabilities.
 #'
 #' @seealso \code{\link[stats]{pgamma}}
-gammaCDF <- function(x, par) {
+gammaCDF <- function(x, par, thr) {
+  # Transform the input to ensure it is above the threshold
+  x <- pmax(0, x - thr)
   pgamma(x, shape = par["shape"], scale = par["scale"])
 }
 
@@ -182,10 +185,12 @@ gammaCDF <- function(x, par) {
 #'     \item \code{"alpha1"}, \code{"beta1"}: Shape and scale of the first component.
 #'     \item \code{"alpha2"}, \code{"beta2"}: Shape and scale of the second component.
 #'   }
+#' @param thr  The threshold value for the CDF calculation.
 #'
 #' @return A numeric vector representing the weighted sum of the two
 #'   Gamma cumulative probabilities: \eqn{w \cdot F_1(x) + (1-w) \cdot F_2(x)}.
-biModalCDF <- function(x, par) {
+biModalCDF <- function(x, par, thr) {
+  x <- pmax(0, x - thr)
   w <- par["w"]
   w * pgamma(x, shape = par["alpha1"], scale = par["beta1"]) +
     (1 - w) * pgamma(x, shape = par["alpha2"], scale = par["beta2"])
@@ -216,7 +221,7 @@ biModalCDF <- function(x, par) {
 #' inverting the Hessian (\eqn{H^{-1}}), which represents the Observed Fisher
 #' Information in a likelihood context.
 #'
-#' @importFrom numDeriv hessian  
+#' @importFrom numDeriv hessian
 #'
 #' @return A list with two components:
 #' \itemize{
@@ -332,68 +337,74 @@ Jmatrix <- function(params, magnitudescal, t.grid) {
 
 
 
-#' Quantile Function for Single and Mixture Gamma Distributions
+#' Calculate Rainfall Quantiles (Return Levels) Including Threshold
 #'
 #' @description
-#' Calculates the quantile (inverse CDF) for either a standard Gamma
-#' distribution or a two-component Gamma mixture. This is a helper function
-#' designed to be used within the Delta Method for uncertainty propagation.
-#'
-#' @param params A numeric vector of distribution parameters.
-#'   If \code{length(params) == 2}, it is treated as a single Gamma (\code{shape, scale}).
-#'   If \code{length(params) == 5}, it is treated as a mixture Gamma
-#'   (\code{w, alpha1, beta1, alpha2, beta2}).
-#' @param p Numeric. The cumulative probability (e.g., 0.98 for a 50-year return period).
+#' Calculates the estimated total rainfall quantile for a given cumulative
+#' probability. It supports both Single Gamma and Mixture Gamma magnitude models,
+#' adding back the threshold to report absolute rainfall values rather than excesses.
 #'
 #' @details
-#' For the single Gamma case, it wraps \code{stats::qgamma}. For the mixture
-#' case, since no analytical inverse exists, it finds the root of the
-#' cumulative distribution function (CDF) numerically using \code{stats::uniroot}.
-#' The objective function for the root search is:
-#' \deqn{f(x) = [w \cdot F_1(x|\alpha_1, \beta_1) + (1-w) \cdot F_2(x|\alpha_2, \beta_2)] - p}
-#' where \eqn{p} is the target probability defined in the parent environment.
+#' Magnitude parameters are estimated on excesses over a threshold:
+#' \eqn{Y = X - \text{thr} \sim \text{Gamma}(\alpha, \beta)}. This function computes
+#' the quantile of the excess distribution \eqn{y_p} and restores the total magnitude
+#' scale by adding back the threshold: \eqn{x_p = y_p + \text{thr}}.
 #'
-#' @return A numeric value representing the rainfall magnitude (quantile)
-#'   for the given parameters and probability.
-#'   @importFrom numDeriv grad
+#' For Mixture Gamma models, the excess quantile \eqn{y_p} is solved numerically via:
+#' \deqn{w \cdot F_1(y|\alpha_1, \beta_1) + (1-w) \cdot F_2(y|\alpha_2, \beta_2) - p = 0}
 #'
-#' @note
-#' This function relies on \code{p} being defined in the calling environment
-#' (usually \code{Quantile}), which is standard for internal functions called
-#' by \code{numDeriv::grad}.
+#' @param params A named numeric vector containing the fitted parameters of the
+#'   magnitude model (2 parameters for Single Gamma, 5 for Mixture Gamma).
+#' @param p Numeric. Cumulative probability value between 0 and 1.
+#' @param thr Numeric. Non-negative threshold value used during model fitting.
+#'   Default is 0.
 #'
-getQuantile <- function(params, p) {
-  if (length(params) == 2) {
-    # Case: Single Gamma (shape, scale)
-    return(stats::qgamma(p, shape = params[1], scale = params[2]))
-  } else {
-    # Case: Mixture Gamma (w, alpha1, beta1, alpha2, beta2)
-    w <- params[1]
-    a1 <- params[2]
-    b1 <- params[3]
-    a2 <- params[4]
-    b2 <- params[5]
+#' @return A numeric value representing the total rainfall magnitude (quantile) \eqn{x_p}.
+#'
+#' @export
+getQuantile <- function(params, p, thr = 0) {
+  # Input checks
+  if (p <= 0 || p >= 1) {
+    stop("'p' must be a numeric probability strictly between 0 and 1.")
+  }
 
-    # Objective function for root finding: Mixed CDF - p
-    target <- function(x) {
-      (
-        w * stats::pgamma(x, shape = a1, scale = b1) +
-          (1 - w) * stats::pgamma(x, shape = a2, scale = b2)
-      ) - p
+  if (length(params) == 2) {
+    # --- Single Gamma Distribution ---
+    shape <- if (!is.na(params["shape"])) params["shape"] else params[1]
+    scale <- if (!is.na(params["scale"])) params["scale"] else params[2]
+
+    # Calculate excess quantile and restore original scale by adding threshold
+    q_excess <- stats::qgamma(p, shape = shape, scale = scale)
+    return(q_excess + thr)
+
+  } else if (length(params) == 5) {
+    # --- Mixture Gamma Distribution ---
+    w  <- if (!is.na(params["w"])) params["w"] else params[1]
+    a1 <- if (!is.na(params["alpha1"])) params["alpha1"] else params[2]
+    b1 <- if (!is.na(params["beta1"])) params["beta1"] else params[3]
+    a2 <- if (!is.na(params["alpha2"])) params["alpha2"] else params[4]
+    b2 <- if (!is.na(params["beta2"])) params["beta2"] else params[5]
+
+    # Objective function to find the root of the mixture CDF
+    target <- function(y) {
+      (w * stats::pgamma(y, shape = a1, scale = b1) +
+         (1 - w) * stats::pgamma(y, shape = a2, scale = b2)) - p
     }
 
-    # Search range: from 0 to a very high percentile of the dominant component
-    upper.bound <- max(stats::qgamma(0.9999, a1, b1),
-                       stats::qgamma(0.9999, a2, b2))
+    # Dynamic upper bound determination for numerical root finding
+    upper.bound <- max(stats::qgamma(0.9999, shape = a1, scale = b1),
+                       stats::qgamma(0.9999, shape = a2, scale = b2))
 
-    res <- stats::uniroot(target,
-                          lower = 0,
-                          upper = upper.bound,
-                          extendInt = "yes")
-    return(res$root)
+    # Numerical root finding for the excess quantile y_p
+    res <- stats::uniroot(target, lower = 0, upper = upper.bound, extendInt = "upX")
+
+    # Restore original scale by adding threshold
+    return(res$root + thr)
+
+  } else {
+    stop("Invalid length for 'params'. Expected 2 (Single Gamma) or 5 (Mixture Gamma).")
   }
 }
-
 
 
 #' Compute Standard Errors via Non-Parametric Bootstrap
@@ -556,7 +567,7 @@ loglik <- function(theta,
   # Data separation into dry and wet observations
   x0 <- x <= thr # indicator for dry days (no rain)
   x1 <- x > thr # indicator for wet days (rain)
-  x.idx <- x[x1] # positive rainfall amounts
+  x.idx <- x[x1] - thr # positive rainfall amounts
 
   # Bernoulli parameter (rain occurrence probability)
   p <- plogis(theta[1])   # transform from logit scale to (0,1)
@@ -618,14 +629,14 @@ loglik <- function(theta,
 #'   \itemize{
 #'     \item For single Gamma (length 2): \code{c(shape, scale)}
 #'     \item For mixture Gamma (length 5): \code{c(w, alpha1, beta1, alpha2, beta2)},
-#'           where \code{w} is the mixture weight, \code{alpha1} and \code{beta1} are 
-#'           the shape and scale for the first component, and \code{alpha2} and 
+#'           where \code{w} is the mixture weight, \code{alpha1} and \code{beta1} are
+#'           the shape and scale for the first component, and \code{alpha2} and
 #'           \code{beta2} for the second component.
 #'   }
 #' @param x A numeric vector of non-negative values (e.g., precipitation or discharge)
 #'   at which to evaluate the cumulative probability.
 #'
-#' @return A numeric vector of the same length as \code{x} containing the calculated 
+#' @return A numeric vector of the same length as \code{x} containing the calculated
 #'   cumulative probabilities \eqn{P(X \le x)}.
 #'
 getProbability <- function(params, x) {
@@ -642,39 +653,52 @@ getProbability <- function(params, x) {
 
 
 
-#' Map Distribution Parameters to Return Period
+#' Calculate Return Period for a Given Precipitation Magnitude
 #'
 #' @description
-#' An internal helper function that converts rainfall magnitude distribution
-#' parameters into a chronological return period. This function is primarily
-#' designed to be used as the objective function for numerical differentiation
-#' (Delta Method) to estimate the uncertainty of a return period.
-#'
-#' @param params Numeric vector. The fitted parameters of the magnitude model.
-#'    Can be length 2 (Single Gamma: \code{shape, scale}) or
-#'    length 5 (Mixture Gamma: \code{w, alpha1, beta1, alpha2, beta2}).
-#' @param thr Numeric. The rainfall magnitude (depth) for which the
-#'    return period is being calculated.
-#' @param lam Numeric. The adjusted rainfall frequency (\eqn{\lambda}) for the
-#'    chosen time scale (e.g., \code{fit@rain_prob * 365.25} for annual scale).
+#' Maps a precipitation magnitude (total rainfall amount) to its corresponding
+#' return period based on a fitted magnitude distribution and event occurrence
+#' frequency.
 #'
 #' @details
-#' The function first calculates the cumulative probability \eqn{p = F(x|\theta)}
-#' using \code{\link{getProbability}}. It then applies the inverse of the
-#' Poisson-process extreme value formula:
-#' \deqn{RP = -\frac{1}{\lambda \cdot \log(p)}}
+#' Since rainfall magnitudes are modeled as excesses over a given threshold
+#' \eqn{Y = X - \text{thr} \sim \text{Gamma}(\alpha, \beta)}, the magnitude
+#' \code{x} is first converted into an excess value \eqn{y = x - \text{thr}}.
+#' The cumulative probability \eqn{F(y)} is then evaluated using the theoretical
+#' CDF, and inverted via the Poisson process formula:
+#' \deqn{RP = -\frac{1}{\lambda \cdot \ln(F(y))}}
 #'
-#' To ensure numerical stability during optimization or differentiation,
-#' probabilities are clamped to the interval \eqn{[10^{-12}, 1 - 10^{-12}]}
-#' to avoid infinite values resulting from \eqn{\log(0)} or \eqn{\log(1)}.
+#' @param params A named numeric vector containing the fitted parameters of the
+#'   magnitude model (Gamma or Mixture Gamma).
+#' @param x.val Numeric. The total precipitation magnitude for which the return
+#'   period is to be calculated.
+#' @param lam Numeric. The rate parameter \eqn{\lambda}, representing the average
+#'   number of wet events per scale period (e.g., per year or month).
+#' @param thr Numeric. The non-negative threshold value used to define excess magnitudes.
+#'   Default is 0.
 #'
 #' @return A numeric value representing the estimated return period.
 #'
-#' @seealso \code{\link{getProbability}}, \code{\link{InferenceRP}}
-rp.mapping <- function(params, thr, lam) {
-  p <- getProbability(params, thr)
-  # Numerical stability: clamp p to avoid log(0) or log(1)
-  p <- pmin(pmax(p, 1e-12), 1 - 1e-12)
-  rp <- -1 / (lam * log(p))
+#' @seealso \code{\link{getProbability}}, \code{\link{returnPeriod}}
+#'
+#' @export
+rp.mapping <- function(params, x.val, lam, thr = 0) {
+  # Convert total rainfall magnitude to excess over the threshold
+  y <- x.val - thr
+
+  # Return 0 if the evaluated rainfall is equal to or below the threshold
+  if (y <= 0) {
+    return(0)
+  }
+
+  # Compute cumulative probability of the excess amount F(y)
+  p.y <- getProbability(params, y)
+
+  # Numerical stability: clamp probability values away from exact 0 and 1
+  p.y <- pmin(pmax(p.y, 1e-12), 1 - 1e-12)
+
+  # Calculate return period via Poisson-Gamma inversion
+  rp <- -1 / (lam * log(p.y))
+
   return(rp)
 }
