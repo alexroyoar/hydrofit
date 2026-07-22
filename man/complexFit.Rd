@@ -28,7 +28,7 @@ parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
 only the maximum value in each cluster of consecutive wet days. Default is FALSE.}
 }
 \value{
-A list containing:
+An object of class \code{HydroFit} containing:
 \itemize{
   \item \code{rain_prob}: Estimated probability of an event occurring.
   \item \code{magnitude_params}: A named vector containing the five fitted

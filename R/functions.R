@@ -493,9 +493,9 @@ checkModels <- function(x, thr = 0.1) {
                                from = min(y.wet),
                                to = max(y.wet),
                                n = 512)
-    grid_y <- dens.emp$x
+    grid.y <- dens.emp$x #
     f_emp <- pmax(dens.emp$y, 1e-12)
-    dy <- grid_y[2] - grid_y[1]
+    dy <- grid.y[2] - grid.y[1]
 
     # Evaluate AD and KL for each model
     results <- lapply(names(fits), function(mname) {
@@ -506,11 +506,11 @@ checkModels <- function(x, thr = 0.1) {
       if (length(p_mag) == 2) {
         # Simple Gamma Magnitude
         cdfs <- stats::pgamma(y.wet, shape = p_mag["shape"], scale = p_mag["scale"])
-        dens <- stats::dgamma(grid_y, shape = p_mag["shape"], scale = p_mag["scale"])
+        dens <- stats::dgamma(grid.y, shape = p_mag["shape"], scale = p_mag["scale"])
       } else {
         # Double Gamma Mixture Magnitude
         cdfs <- biModalCDF(y.wet, p_mag, thr = 0)
-        dens <- biModalGamma(grid_y, p_mag)
+        dens <- biModalGamma(grid.y, p_mag)
       }
 
       # Anderson-Darling Statistic (AD)
@@ -521,15 +521,33 @@ checkModels <- function(x, thr = 0.1) {
                                               (log(cdfs_bounded) + log(1 - cdfs_bounded[n.wet - idx + 1])))
 
       # Kullback-Leibler Divergence (KL)
-      g_model <- pmax(dens, 1e-12)
-      integrand <- f_emp * log(f_emp / g_model)
-      # Trapezoidal numerical integration
-      kl_div <- sum((integrand[-1] + integrand[-length(integrand)]) / 2) * dy
-      kl_div <- max(0, kl_div)
 
+      g <- pmax(dens, 1e-12) #
+
+      # Numerical normalization of both densities
+      area.emp <- sum(
+        (f_emp[-1] + f_emp[-length(f_emp)]) / 2
+      ) * dy
+
+      area.model <- sum(
+        (g[-1] + g[-length(g)]) / 2
+      ) * dy
+
+      # Normalize densities
+      f.norm <- f_emp / area.emp
+      g_model_norm <- g / area.model
+
+      integrand <- f.norm * log(f.norm / g_model_norm)
+
+      # Trapezoidal numerical integration
+      kl_div <- sum(
+        (integrand[-1] + integrand[-length(integrand)]) / 2
+      ) * dy
+
+      # Store the results in a dataframe
       data.frame(
-        AD = round(ad_stat, 4),
-        KL = round(kl_div, 4),
+        AD = round(ad_stat, 5),
+        KL = round(kl_div, 5),
         row.names = mname
       )
     })

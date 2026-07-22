@@ -27,7 +27,7 @@ Default is 0.1.}
 consecutive wet days. Default is FALSE.}
 }
 \value{
-A list containing:
+An object of class \code{HydroFit} containing:
 \itemize{
   \item \code{rain_prob}: Estimated probability of an event occurring.
   \item \code{magnitude_params}: A named vector with the fitted \code{shape}

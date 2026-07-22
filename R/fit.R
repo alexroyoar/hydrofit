@@ -28,7 +28,7 @@
 #'    the empirical characteristic function (ECF) and the theoretical Gamma
 #'    characteristic function.
 #'
-#' @return A list containing:
+#' @return An object of class \code{HydroFit} containing:
 #' \itemize{
 #'   \item \code{rain_prob}: Estimated probability of an event occurring.
 #'   \item \code{magnitude_params}: A named vector with the fitted \code{shape}
@@ -106,12 +106,8 @@ simpleFit <- function(x,
   # Computation of ECF for multiple t values at once
   phi_emp <- ecf(magnitudescal, t.grid)
 
-  # Initial parameters for Gamma by Momentum Method
-  # E[X] = alpha * beta, Var[X] = alpha * beta^2
-  alpha_0 <- mu^2 / sig2
-  beta_0 <- sig2 / mu
-
   # Initial parameters for Gamma by Momentum Method (on scaled data)
+  # E[X] = alpha * beta, Var[X] = alpha * beta^2
   # For scaled data, mu is 1, so: alpha = 1/var, beta = var
   var.scaled <- var(magnitudescal)
   alpha_0 <- 1 / var.scaled
@@ -214,7 +210,7 @@ simpleFit <- function(x,
 #' components are derived from the Method of Moments, with the second
 #' component initialized to represent the tail (lower shape, higher scale).
 #'
-#' @return A list containing:
+#' @return An object of class \code{HydroFit} containing:
 #' \itemize{
 #'   \item \code{rain_prob}: Estimated probability of an event occurring.
 #'   \item \code{magnitude_params}: A named vector containing the five fitted
