@@ -4,16 +4,13 @@
 \alias{plotDiagnostic}
 \title{Diagnostic Plots for Rainfall Magnitude Models}
 \usage{
-plotDiagnostic(x, fit, thr = 0.1)
+plotDiagnostic(x, fit)
 }
 \arguments{
 \item{x}{A numeric vector of daily precipitation observations.}
 
 \item{fit}{A \code{HydroFit} object containing the estimated parameters using
 simpleFit or complexFit function.}
-
-\item{thr}{Numeric. The rainfall threshold used to define a "wet day".
-Default is 0.1 mm.}
 }
 \value{
 No return value. This function is called for its side effect

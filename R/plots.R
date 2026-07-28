@@ -7,8 +7,6 @@
 #'
 #' @param x A numeric vector containing the rainfall series.
 #' @param fit A \code{HydroFit} object containing the estimated parameters.
-#' @param thr A non-negative numeric value serving as the rainfall threshold.
-#'   Only values strictly greater than \code{thr} are plotted. Default is 0.1.
 #' @param legend Logical. If TRUE, legend will be displayed in the plot. Default
 #'   is TRUE.
 #' @param ... Additional graphical parameters passed to the underlying
@@ -41,15 +39,11 @@
 #' }
 plotGammaFit <- function(x,
                          fit,
-                         thr = 0.1,
                          legend = TRUE,
                          ...) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x argument must be numeric.")
-  }
-  if (thr < 0) {
-    stop("Threshold must be non-negative.")
   }
   if (!is.logical(legend)) {
     stop("legend argument must be logical.")
@@ -59,6 +53,7 @@ plotGammaFit <- function(x,
   }
 
   # Remove missing values and compute excesses over threshold Y = X - thr
+  thr <- fit@thr
   x <- x[!is.na(x)]
   magnitude <- x[x > thr] - thr
 
@@ -170,8 +165,6 @@ plotGammaFit <- function(x,
 #' @param x A numeric vector containing the rainfall observations.
 #' @param fit A \code{HydroFit} object containing the estimated parameters using
 #' the complexFit function.
-#' @param thr A non-negative numeric value for the rainfall threshold.
-#'   Default is 0.1.
 #' @param legend Logical. If TRUE, legend will be displayed in the plot. Default
 #' is TRUE.
 #' @param ... Additional graphical parameters passed to the
@@ -202,15 +195,11 @@ plotGammaFit <- function(x,
 #' }
 plotComplexGammaFit <- function(x,
                                 fit,
-                                thr = 0.1,
                                 legend = TRUE,
                                 ...) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x argument must be numeric.")
-  }
-  if (thr < 0) {
-    stop("Threshold must be non-negative.")
   }
   if (!is.logical(legend)) {
     stop("legend argument must be logical.")
@@ -220,6 +209,7 @@ plotComplexGammaFit <- function(x,
   }
 
   # Save the magnitude params
+  thr <- fit@thr
   params <- fit@magnitude_params
 
   # Remove missing values
@@ -349,8 +339,6 @@ plotComplexGammaFit <- function(x,
 #' @param x A numeric vector of daily precipitation observations.
 #' @param fit A \code{HydroFit} object containing the estimated parameters using
 #' simpleFit or complexFit function.
-#' @param thr Numeric. The rainfall threshold used to define a "wet day".
-#'   Default is 0.1 mm.
 #'
 #' @details
 #' The function automatically detects whether the input results (\code{fit})
@@ -380,7 +368,7 @@ plotComplexGammaFit <- function(x,
 #' }
 #'
 #' @export
-plotDiagnostic <- function(x, fit, thr = 0.1) {
+plotDiagnostic <- function(x, fit) {
 
   # Input checks
   if (!inherits(fit, "HydroFit")) {
@@ -395,6 +383,7 @@ plotDiagnostic <- function(x, fit, thr = 0.1) {
   on.exit(par(old.par))
 
   # Prepare data (Wet days only)
+  thr <- fit@thr
   mag <- sort(x[x > thr]) - thr
   n <- length(mag)
   prob_emp <- (1:n) / (n + 1)

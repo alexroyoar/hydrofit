@@ -246,6 +246,7 @@ setMethod("show", "JointSpells", function(object) {
 setMethod("show", "HydroFit", function(object) {
   cat("HydroFit object\n")
   cat("Rain probability:", round(object@rain_prob, 3), "\n")
+  cat("Threshold:", object@thr, "\n")
   cat("Parameters:\n")
   print(object@magnitude_params)
   if (!is.null(object@se_params)) {

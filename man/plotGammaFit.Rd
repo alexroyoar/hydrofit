@@ -4,15 +4,12 @@
 \alias{plotGammaFit}
 \title{Plot Gamma Distribution Fit for Rainfall Magnitudes}
 \usage{
-plotGammaFit(x, fit, thr = 0.1, legend = TRUE, ...)
+plotGammaFit(x, fit, legend = TRUE, ...)
 }
 \arguments{
 \item{x}{A numeric vector containing the rainfall series.}
 
 \item{fit}{A \code{HydroFit} object containing the estimated parameters.}
-
-\item{thr}{A non-negative numeric value serving as the rainfall threshold.
-Only values strictly greater than \code{thr} are plotted. Default is 0.1.}
 
 \item{legend}{Logical. If TRUE, legend will be displayed in the plot. Default
 is TRUE.}
