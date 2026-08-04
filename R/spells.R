@@ -38,18 +38,18 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
   # Binary states (0: Dry, 1: Rain)
   states <- as.numeric(x > thr)
   n <- length(states)
-  
+
   # Lagged vectors to compare "today" vs "tomorrow"
   today <- states[1:(n - 1)]
   tomorrow <- states[2:n]
-  
+
   # If na.rm = TRUE, transitions with missing values are ignored
   if (na.rm) {
     no.nas <- !is.na(today) & !is.na(tomorrow)
     today <- today[no.nas]
     tomorrow <- tomorrow[no.nas]
   }
-  
+
   # Count transitions
   # n00: dry -> dry   | n01: dry -> rain
   # n10: rain -> dry  | n11: rain -> rain
@@ -57,28 +57,28 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
   n01 <- sum(today == 0 & tomorrow == 1)
   n10 <- sum(today == 1 & tomorrow == 0)
   n11 <- sum(today == 1 & tomorrow == 1)
-  
+
   # Calculate transition probabilities
   p01 <- n01 / (n00 + n01) # Prob. of starting to rain
   p11 <- n11 / (n10 + n11) # Prob. of continuing to rain
-  
+
   # Theoretical mean spell lengths using a geometric distribution
   # E[Dry Spell] = 1 / p01
   # E[Wet Spell] = 1 / (1 - p11)
   prob_stop_raining <- 1 - p11
   avg_dry <- 1 / p01
   avg_wet <- 1 / prob_stop_raining
-  
+
   averages <- c(avg_dry, avg_wet)
   names(averages) <- c("avg_dry", "avg_wet")
-  
+
   # Spell variances
   var_dry <- (1 - p01) / p01^2
   var_wet <- (1 - prob_stop_raining) / prob_stop_raining^2
   variances <- c(var_dry, var_wet)
   names(variances) <- c("var_dry", "var_wet")
-  
-  
+
+
   # Transition matrix
   tmatrix <- round(matrix(
     c(1 - p01, p01, 1 - p11, p11),
@@ -171,80 +171,114 @@ analyzeSpells <- function(x, thr = 0.1, na.rm = TRUE) {
 #'
 #' @export
 jointSpells <- function(xdata, thr = 0.1) {
-  if (ncol(xdata) != 2) {
+  if (ncol(xdata) != 2L) {
     stop("This function requires exactly 2 columns (stations).")
   }
-  
-  # Binary conversion (DRY:FALSE - WET:TRUE)
+
+  # Binary conversion (DRY: FALSE - WET: TRUE)
+  # Keep the original temporal structure, including NA values
   x <- as.matrix(xdata > thr)
-  
-  # Create Descriptive Joint States
-  # 00 -> "Dry-Dry", 10 -> "Wet-Dry", etc.
-  j.states <- apply(x, 1, function(i) {
-    if (any(is.na(i)))
-      return(NA)
-    paste0(ifelse(i[1] == 1, "W", "D"), ifelse(i[2] == 1, "W", "D"))
-  })
-  
-  # Remove positions with missing values
-  idx <- !is.na(j.states)
-  j.states <- j.states[idx]
-  n <- length(j.states)
-  
-  # Transition Matrix
-  # We enforce all 4 levels to ensure a 4x4 matrix even if one state is missing
+
+  # All possible joint states
   levs <- c("DD", "WD", "DW", "WW")
-  today <- factor(j.states[1:(n - 1)], levels = levs)
-  tomorrow <- factor(j.states[2:n], levels = levs)
-  
-  # Proportion of days of each state
-  tmatrix <- prop.table(table(today, tomorrow), 1)
+
+  # Create descriptive joint states while retaining NA positions
+  j.states <- apply(x, 1, function(i) {
+    if (any(is.na(i))) {
+      return(NA_character_)
+    }
+    paste0(ifelse(i[1], "W", "D"), ifelse(i[2], "W", "D"))
+  })
+
+  # Identify days with valid observations at both stations
+  idx <- complete.cases(x)
+
+  # Binary data using only complete paired days
+  xx <- x[idx, , drop = FALSE]
+
+  # Joint states using only complete paired days
+  complete.j.states <- j.states[idx]
+
+  # Number of complete paired days
+  n <- nrow(xx)
+
+  if (n == 0L) {
+    stop("There are no complete paired observations.")
+  }
+
+  # Transition matrix
+  # j.states retains its original temporal positions
+  # Therefore, transitions separated by NA values are excluded.
+  today <- factor(character(0), levels = levs)
+  tomorrow <- factor(character(0), levels = levs)
+
+  if (length(j.states) >= 2) {
+    # Valid transitions require two consecutive non-missing states
+    complete.transitions <- !is.na(j.states[-length(j.states)]) &
+      !is.na(j.states[-1])
+
+    # Create factors for today and tomorrow states, excluding transitions with NA
+    today <- factor(j.states[-length(j.states)][complete.transitions], levels = levs)
+    tomorrow <- factor(j.states[-1L][complete.transitions], levels = levs)
+  }
+
+  # Count transitions
+  transition.counts <- table(today, tomorrow)
+
+  # Convert counts into row-conditional probabilities
+  tmatrix <- prop.table(transition.counts, margin = 1)
+
+  # Rows without observed transitions produce NaN
   tmatrix[is.nan(tmatrix)] <- 0
-  
-  # Compute the Coincidence Probability Index (CPI) of rainy days between both series
-  p.individual <- colMeans(x, na.rm = TRUE)
+
+  # Concordance Probability Index
+
+  # Individual event probabilities calculated using exactly the same days
+  p.individual <- colMeans(xx)
+
+  # Expected probability of joint events under independence
   pexp <- prod(p.individual)
-  pobs <- sum(j.states == "WW") / n
-  
-  # # CPI > 1: Spatial clustering (if it rains in A, it's likely raining in B)
-  # cpi <- if (pexp > 0)
-  #   pobs / pexp
-  # else
-  #   NA
-  #
-  # Pattern Distribution
-  pdist <- table(factor(j.states, levels = levs)) / n
-  freq = round(as.numeric(pdist), 3)
-  names(freq) = names(pdist)
-  
-  # Maximum and minimum possible Pobs given the individual probabilities
-  # (worst case of negative association)
+
+  # Observed probability of joint events
+  pobs <- mean(xx[, 1] & xx[, 2])
+
+  # Pattern distribution
+  pdist <- table(factor(complete.j.states, levels = levs)) / n
+  freq <- round(as.numeric(pdist), 3)
+  names(freq) <- names(pdist)
+
+  # Normalized CPI
+
+  # Frechet-Hoeffding bounds for the joint-event probability
   pmax <- min(p.individual)
-  pmin <- max(0, sum(p.individual) - 1) # Fréchet-Hoeffding
-  
+  pmin <- max(0, sum(p.individual) - 1)
+
   if (pobs >= pexp) {
     # Positive or zero association (0 to +1)
-    ncpi <- if (pmax > pexp)
+    ncpi <- if ((pmax - pexp) > 0)
       (pobs - pexp) / (pmax - pexp)
     else
-      0
+      NA_real_
+
   } else {
-    # negative association
-    ncpi <- if (pexp > 0)
+    # Negative association (-1 to 0)
+    ncpi <- if ((pexp - pmin) > 0)
       (pobs - pexp) / (pexp - pmin)
     else
-      0
+      NA_real_
   }
-  # Round the results
+
+  # Round CPI to three decimal places
   cpi <- round(ncpi, 3)
-  
-  # Return the results
+
+  # Return results
   res <- new(
     "JointSpells",
     t_matrix = tmatrix,
     cpi = cpi,
     freq = freq,
-    n = n
+    n = as.integer(n)
   )
+
   return(res)
 }
