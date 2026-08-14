@@ -4,12 +4,15 @@
 \alias{complexFitMLE}
 \title{Maximum Likelihood Estimation for a Bernoulli–Gamma Mixture Model}
 \usage{
-complexFitMLE(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE)
+complexFitMLE(x, thr = 0.1, w = 0.7, na.rm = TRUE, use.decluster = FALSE)
 }
 \arguments{
 \item{x}{Numeric vector of rainfall observations.}
 
 \item{thr}{Numeric threshold below which observations are treated as dry days.}
+
+\item{w}{A numeric value between 0 and 1 representing the initial weight of
+the mixture of Gammas. Default is 0.7.}
 
 \item{na.rm}{Logical. If \code{TRUE}, missing values are removed.}
 
@@ -20,6 +23,7 @@ only the maximum value in each cluster of consecutive wet days. Default is FALSE
 An object of class \code{HydroFit} containing:
 \itemize{
   \item \code{rain_prob}: Estimated probability of rainfall occurrence.
+  \item \code{thr}: The threshold used to consider dry days.
   \item \code{magnitude_params}: Named vector of fitted mixture parameters.
   \item \code{se_params}: Standard errors of parameters (if available).
   \item \code{vcov}: Variance-covariance matrix of parameters (if available).

@@ -20,6 +20,7 @@ only the maximum value in each cluster of consecutive wet days. Default is FALSE
 An object of class \code{HydroFit} containing:
 \itemize{
   \item \code{rain_prob}: Estimated probability of rainfall occurrence.
+  \item \code{thr}: The threshold used to consider dry days.
   \item \code{magnitude_params}: Named vector of Gamma parameters (shape, scale).
   \item \code{se_params}: Standard errors of parameters (if available).
   \item \code{vcov}: Variance-covariance matrix of parameters (if available).

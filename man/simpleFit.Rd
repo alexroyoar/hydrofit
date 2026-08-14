@@ -4,22 +4,13 @@
 \alias{simpleFit}
 \title{Fit a Gamma-Bernoulli Mixture Model for Rainfall Data}
 \usage{
-simpleFit(
-  x,
-  thr = 0.1,
-  conf.method = c("bootstrap", "sandwich"),
-  na.rm = TRUE,
-  use.decluster = FALSE
-)
+simpleFit(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE)
 }
 \arguments{
 \item{x}{A numeric vector representing daily rainfall observations.}
 
 \item{thr}{A non-negative numeric value representing the threshold for dry days.
 Default is 0.1.}
-
-\item{conf.method}{Character. Options: "bootstrap" or "sandwich". Default is
-"bootstrap".}
 
 \item{na.rm}{Logical. If missing values should be ignored. Default is TRUE.}
 
@@ -30,6 +21,7 @@ consecutive wet days. Default is FALSE.}
 An object of class \code{HydroFit} containing:
 \itemize{
   \item \code{rain_prob}: Estimated probability of an event occurring.
+  \item \code{thr}: The threshold used to consider dry days.
   \item \code{magnitude_params}: A named vector with the fitted \code{shape}
     (\eqn{\alpha}) and \code{scale} (\eqn{\beta}) parameters.
   \item \code{vcov}: The variance-covariance matrix of the estimated parameters.

@@ -11,8 +11,6 @@
 #' @param x A numeric vector representing daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold for dry days.
 #' Default is 0.1.
-#' @param conf.method Character. Options: "bootstrap" or "sandwich". Default is
-#' "bootstrap".
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
 #' @param use.decluster Logical. If TRUE, keeps only the cluster maximum of
 #' consecutive wet days. Default is FALSE.
@@ -31,6 +29,7 @@
 #' @return An object of class \code{HydroFit} containing:
 #' \itemize{
 #'   \item \code{rain_prob}: Estimated probability of an event occurring.
+#'   \item \code{thr}: The threshold used to consider dry days.
 #'   \item \code{magnitude_params}: A named vector with the fitted \code{shape}
 #'     (\eqn{\alpha}) and \code{scale} (\eqn{\beta}) parameters.
 #'   \item \code{vcov}: The variance-covariance matrix of the estimated parameters.
@@ -54,7 +53,6 @@
 #' }
 simpleFit <- function(x,
                       thr = 0.1,
-                      conf.method = c("bootstrap", "sandwich"),
                       na.rm = TRUE,
                       use.decluster = FALSE) {
   # Input checks
@@ -64,9 +62,6 @@ simpleFit <- function(x,
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-
-  # Select the method for confidence interval estimation
-  conf.method <- match.arg(conf.method)
 
   # Remove missing values
   if (na.rm) {
@@ -121,8 +116,6 @@ simpleFit <- function(x,
     phi_emp = phi_emp,
     fn = objectiveFun.simple,
     method = "Nelder-Mead",
-    # method = "L-BFGS-B",
-    # lower = c(1e-3, 1e-3),
     hessian = TRUE
   )
 
@@ -131,35 +124,10 @@ simpleFit <- function(x,
   final.shape <- fit$par[1]
   final.scale <- fit$par[2] * mu
 
-  # Compute the uncertainty of the parameters using the selected method
-  if (conf.method == "bootstrap") {
-    serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
-    se <- serror$se
-    vcov <- serror$vcov
-  } else {
-    # Compute the standard error of the parameters
-    serror <- standardError(
-      model = fit,
-      target.fun = objectiveFun.simple,
-      t.grid = t.grid,
-      phi_emp = phi_emp,
-      dat = magnitudescal
-    )
-    se <- NULL
-    vcov <- NULL
-
-    # Re-scale the standard error for the scale parameter and adjust the covariance matrix accordingly
-    if (!is.null(serror)) {
-      se <- c(serror[["se"]][1], serror[["se"]][2] * mu)
-
-      # Variance-covariance matrix of the parameters
-      vcov <- serror[["vcov"]]
-      vcov[1, 2] <- vcov[1, 2] * mu   # Cov(alpha, beta)
-      vcov[2, 1] <- vcov[2, 1] * mu   # Cov(beta, alpha)
-      vcov[2, 2] <- vcov[2, 2] * mu^2 # Var(beta)
-      colnames(vcov) <- rownames(vcov) <- c("shape", "scale")
-    }
-  }
+  # Compute the uncertainty of the parameters using boostrap
+  serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
+  se <- serror$se
+  vcov <- serror$vcov
 
   # Create the final object
   res <- new(
@@ -175,7 +143,6 @@ simpleFit <- function(x,
 
   # return the results
   return(res)
-
 }
 
 
@@ -191,9 +158,8 @@ simpleFit <- function(x,
 #' @param x A numeric vector of daily rainfall observations.
 #' @param thr A non-negative numeric value representing the threshold for
 #'   "no rain" (dry days). Default is 0.1.
-#' @param conf.method Character. Method for estimating the uncertainty of the
-#' parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
-#' "sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".
+#' @param w A numeric value between 0 and 1 representing the initial weight of
+#' the mixture of Gammas. Default is 0.7.
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
 #' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
 #' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
@@ -213,6 +179,7 @@ simpleFit <- function(x,
 #' @return An object of class \code{HydroFit} containing:
 #' \itemize{
 #'   \item \code{rain_prob}: Estimated probability of an event occurring.
+#'   \item \code{thr}: The threshold used to consider dry days.
 #'   \item \code{magnitude_params}: A named vector containing the five fitted
 #'     parameters: \code{w} (weight), \code{alpha1}/\code{beta1} (primary component),
 #'     and \code{alpha2}/\code{beta2} (tail component).
@@ -230,7 +197,7 @@ simpleFit <- function(x,
 #' @export
 complexFit <- function(x,
                        thr = 0.1,
-                       conf.method = c("bootstrap", "sandwich"),
+                       w = 0.7,
                        na.rm = TRUE,
                        use.decluster = FALSE) {
   # Input checks
@@ -240,9 +207,12 @@ complexFit <- function(x,
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
-
-  # Select the method for confidence interval estimation
-  conf.method <- match.arg(conf.method)
+  if (w <= 0 || w >= 1) {
+    stop("Mixture weight w must be in (0, 1).")
+  }
+  if (!is.numeric(w)) {
+    stop("Mixture weight w must be numeric.")
+  }
 
   # Remove missing values
   if (na.rm) {
@@ -293,7 +263,7 @@ complexFit <- function(x,
   # Optimization
   fit <- stats::optim(
     par = c(
-      0.7,
+      w,
       # Initial weight
       alpha_0,
       beta_0,
@@ -305,8 +275,6 @@ complexFit <- function(x,
     phi_emp = phi_emp,
     fn = objectiveFun.complex,
     method = "Nelder-Mead",
-    # method = "L-BFGS-B",
-    # lower = c(1e-3, 1e-3),
     hessian = TRUE
   )
 
@@ -321,47 +289,9 @@ complexFit <- function(x,
   )
 
   # Compute the uncertainty of the parameters using the selected method
-  if (conf.method == "bootstrap") {
-    serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
-    se <- serror$se
-    vcov <- serror$vcov
-  } else {
-    # Compute the uncertainty of the parameters
-    serror <- standardError(
-      model = fit,
-      target.fun = objectiveFun.complex,
-      t.grid = t.grid,
-      phi_emp = phi_emp,
-      dat = magnitude.scal
-    )
-
-    se <- NULL
-    vcov <- NULL
-
-    if (!is.null(serror)) {
-      # Standard Errors re-scaling
-      se <- serror[["se"]]
-      se[3] <- se[3] * mu
-      se[5] <- se[5] * mu
-      names(se) <- c("se_w", "se_alpha1", "se_beta1", "se_alpha2", "se_beta2")
-
-      # Variance-Covariance Matrix re-scaling
-      v <- serror[["vcov"]]
-
-      # Scale-related rows and columns
-      idx <- c(3, 5)
-
-      # Cross-covariances (Scale vs non-scale) -linear relationship-
-      v[idx, -idx] <- v[idx, -idx] * mu
-      v[-idx, idx] <- v[-idx, idx] * mu
-
-      # Variances and Covariance between scales (beta1 vs beta2)
-      v[idx, idx] <- v[idx, idx] * mu^2
-
-      vcov <- v
-      colnames(vcov) <- rownames(vcov) <- c("w", "alpha1", "beta1", "alpha2", "beta2")
-    }
-  }
+  serror <- bootstrapError(magnitude, t.grid = t.grid, model = fit)
+  se <- serror$se
+  vcov <- serror$vcov
 
   # Create the final object
   res <- new(
@@ -414,6 +344,7 @@ complexFit <- function(x,
 #' @return An object of class \code{HydroFit} containing:
 #' \itemize{
 #'   \item \code{rain_prob}: Estimated probability of rainfall occurrence.
+#'   \item \code{thr}: The threshold used to consider dry days.
 #'   \item \code{magnitude_params}: Named vector of Gamma parameters (shape, scale).
 #'   \item \code{se_params}: Standard errors of parameters (if available).
 #'   \item \code{vcov}: Variance-covariance matrix of parameters (if available).
@@ -449,8 +380,10 @@ complexFit <- function(x,
 #' }
 #'
 #' @export
-simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
-
+simpleFitMLE <- function(x,
+                         thr = 0.1,
+                         na.rm = TRUE,
+                         use.decluster = FALSE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -600,6 +533,8 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
 #'
 #' @param x Numeric vector of rainfall observations.
 #' @param thr Numeric threshold below which observations are treated as dry days.
+#' @param w A numeric value between 0 and 1 representing the initial weight of
+#' the mixture of Gammas. Default is 0.7.
 #' @param na.rm Logical. If \code{TRUE}, missing values are removed.
 #' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
 #' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
@@ -607,6 +542,7 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
 #' @return An object of class \code{HydroFit} containing:
 #' \itemize{
 #'   \item \code{rain_prob}: Estimated probability of rainfall occurrence.
+#'   \item \code{thr}: The threshold used to consider dry days.
 #'   \item \code{magnitude_params}: Named vector of fitted mixture parameters.
 #'   \item \code{se_params}: Standard errors of parameters (if available).
 #'   \item \code{vcov}: Variance-covariance matrix of parameters (if available).
@@ -642,14 +578,23 @@ simpleFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
 #' }
 #'
 #' @export
-complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
-
+complexFitMLE <- function(x,
+                          thr = 0.1,
+                          w = 0.7,
+                          na.rm = TRUE,
+                          use.decluster = FALSE) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
   }
   if (thr < 0) {
     stop("Threshold must be non-negative.")
+  }
+  if (w <= 0 || w >= 1) {
+    stop("Mixture weight w must be in (0, 1).")
+  }
+  if (!is.numeric(w)) {
+    stop("Mixture weight w must be numeric.")
   }
 
   # Remove missing values if requested
@@ -700,8 +645,8 @@ complexFitMLE <- function(x, thr = 0.1, na.rm = TRUE, use.decluster = FALSE) {
   theta.init <- c(
     qlogis(p0),
     # p
-    qlogis(0.5),
-    # v
+    qlogis(w),
+    # mixing weight
     log(alpha0),
     log(beta0),
     log(alpha0 / 2),

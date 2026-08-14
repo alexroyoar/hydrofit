@@ -4,13 +4,7 @@
 \alias{complexFit}
 \title{Fit a Gamma-Bernoulli Mixture Model with a Bi-Modal Gamma Magnitude}
 \usage{
-complexFit(
-  x,
-  thr = 0.1,
-  conf.method = c("bootstrap", "sandwich"),
-  na.rm = TRUE,
-  use.decluster = FALSE
-)
+complexFit(x, thr = 0.1, w = 0.7, na.rm = TRUE, use.decluster = FALSE)
 }
 \arguments{
 \item{x}{A numeric vector of daily rainfall observations.}
@@ -18,9 +12,8 @@ complexFit(
 \item{thr}{A non-negative numeric value representing the threshold for
 "no rain" (dry days). Default is 0.1.}
 
-\item{conf.method}{Character. Method for estimating the uncertainty of the
-parameters. Options are "bootstrap" for a non-parametric bootstrap approach or
-"sandwich" for a sandwich estimator based on the Hessian. Default is "bootstrap".}
+\item{w}{A numeric value between 0 and 1 representing the initial weight of
+the mixture of Gammas. Default is 0.7.}
 
 \item{na.rm}{Logical. If missing values should be ignored. Default is TRUE.}
 
@@ -31,6 +24,7 @@ only the maximum value in each cluster of consecutive wet days. Default is FALSE
 An object of class \code{HydroFit} containing:
 \itemize{
   \item \code{rain_prob}: Estimated probability of an event occurring.
+  \item \code{thr}: The threshold used to consider dry days.
   \item \code{magnitude_params}: A named vector containing the five fitted
     parameters: \code{w} (weight), \code{alpha1}/\code{beta1} (primary component),
     and \code{alpha2}/\code{beta2} (tail component).
