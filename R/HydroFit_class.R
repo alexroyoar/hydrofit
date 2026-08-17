@@ -216,7 +216,7 @@ setMethod("show", "JointSpells", function(object) {
 
   cat("\nNormalized Coincidence Probability Index (CPI):", round(object@cpi, 3), "\n")
 
-  cat("\nJoint State Frequencies (pattern_dist):\n")
+  cat("\nJoint State Frequencies:\n")
   print(round(object@freq, 3))
 
   cat("\nTotal Valid Observations (n):", object@n, "\n")
