@@ -163,6 +163,8 @@ simpleFit <- function(x,
 #' @param na.rm Logical. If missing values should be ignored. Default is TRUE.
 #' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
 #' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
+#' @param max.iter Maximum number of iterations allowed for the internal optimization
+#' with \code{optim()}. Default is 3000.
 #'
 #' @details
 #' The function follows a two-stage estimation:
@@ -199,7 +201,8 @@ complexFit <- function(x,
                        thr = 0.1,
                        w = 0.7,
                        na.rm = TRUE,
-                       use.decluster = FALSE) {
+                       use.decluster = FALSE,
+                       max.iter = 3000) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -212,6 +215,9 @@ complexFit <- function(x,
   }
   if (!is.numeric(w)) {
     stop("Mixture weight w must be numeric.")
+  }
+  if (!is.numeric(max.iter)) {
+    stop("Max.iter parameter must be numeric.")
   }
 
   # Remove missing values
@@ -273,6 +279,7 @@ complexFit <- function(x,
     ),
     t.grid = t.grid,
     phi_emp = phi_emp,
+    control = list(maxit = max.iter),
     fn = objectiveFun.complex,
     method = "Nelder-Mead",
     hessian = TRUE
@@ -538,6 +545,8 @@ simpleFitMLE <- function(x,
 #' @param na.rm Logical. If \code{TRUE}, missing values are removed.
 #' @param use.decluster Logical. If TRUE, applies a simple de-clustering by keeping
 #' only the maximum value in each cluster of consecutive wet days. Default is FALSE.
+#' @param max.iter Maximum number of iterations allowed for the internal optimization
+#' with \code{optim()}. Default is 3000.
 #'
 #' @return An object of class \code{HydroFit} containing:
 #' \itemize{
@@ -582,7 +591,8 @@ complexFitMLE <- function(x,
                           thr = 0.1,
                           w = 0.7,
                           na.rm = TRUE,
-                          use.decluster = FALSE) {
+                          use.decluster = FALSE,
+                          max.iter = 3000) {
   # Input checks
   if (!is.numeric(x)) {
     stop("x must be a numeric vector.")
@@ -595,6 +605,9 @@ complexFitMLE <- function(x,
   }
   if (!is.numeric(w)) {
     stop("Mixture weight w must be numeric.")
+  }
+  if (!is.numeric(max.iter)) {
+    stop("Max.iter parameter must be numeric.")
   }
 
   # Remove missing values if requested
@@ -660,6 +673,7 @@ complexFitMLE <- function(x,
     x = x.dec,
     thr = thr,
     complex = TRUE,
+    control = list(maxit = max.iter),
     method = "BFGS",
     hessian = TRUE
   )

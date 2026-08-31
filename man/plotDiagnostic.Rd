@@ -4,13 +4,13 @@
 \alias{plotDiagnostic}
 \title{Diagnostic Plots for Rainfall Magnitude Models}
 \usage{
-plotDiagnostic(x, fit)
+plotDiagnostic(fit, x)
 }
 \arguments{
-\item{x}{A numeric vector of daily precipitation observations.}
-
 \item{fit}{A \code{HydroFit} object containing the estimated parameters using
 simpleFit or complexFit function.}
+
+\item{x}{A numeric vector of daily precipitation observations.}
 }
 \value{
 No return value. This function is called for its side effect

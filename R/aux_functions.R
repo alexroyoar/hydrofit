@@ -681,7 +681,6 @@ getProbability <- function(params, x) {
 #'
 #' @seealso \code{\link{getProbability}}, \code{\link{returnPeriod}}
 #'
-#' @export
 rp.mapping <- function(params, x.val, lam, thr = 0) {
   # Convert total rainfall magnitude to excess over the threshold
   y <- x.val - thr

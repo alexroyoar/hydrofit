@@ -4,12 +4,12 @@
 \alias{plotGammaFit}
 \title{Plot Gamma Distribution Fit for Rainfall Magnitudes}
 \usage{
-plotGammaFit(x, fit, legend = TRUE, ...)
+plotGammaFit(fit, x, legend = TRUE, ...)
 }
 \arguments{
-\item{x}{A numeric vector containing the rainfall series.}
-
 \item{fit}{A \code{HydroFit} object containing the estimated parameters.}
+
+\item{x}{A numeric vector containing the rainfall series.}
 
 \item{legend}{Logical. If TRUE, legend will be displayed in the plot. Default
 is TRUE.}

@@ -5,8 +5,8 @@
 #' The function plots a density histogram of magnitudes above a given threshold
 #' and superimposes the theoretical Gamma density curve using estimated parameters.
 #'
-#' @param x A numeric vector containing the rainfall series.
 #' @param fit A \code{HydroFit} object containing the estimated parameters.
+#' @param x A numeric vector containing the rainfall series.
 #' @param legend Logical. If TRUE, legend will be displayed in the plot. Default
 #'   is TRUE.
 #' @param ... Additional graphical parameters passed to the underlying
@@ -37,8 +37,8 @@
 #' # Assuming you have a series 'rain_data' and a HydroFit object 'my_fit'
 #' plotGammaFit(rain_data, fit = my_fit, xlab = "Precipitation (mm)")
 #' }
-plotGammaFit <- function(x,
-                         fit,
+plotGammaFit <- function(fit,
+                         x,
                          legend = TRUE,
                          ...) {
   # Input checks
@@ -162,9 +162,9 @@ plotGammaFit <- function(x,
 #' a density histogram of observations above a threshold and superimposes the
 #' theoretical mixture density curve of the excess over the threshold.
 #'
-#' @param x A numeric vector containing the rainfall observations.
 #' @param fit A \code{HydroFit} object containing the estimated parameters using
 #' the complexFit function.
+#' @param x A numeric vector containing the rainfall observations.
 #' @param legend Logical. If TRUE, legend will be displayed in the plot. Default
 #' is TRUE.
 #' @param ... Additional graphical parameters passed to the
@@ -193,8 +193,8 @@ plotGammaFit <- function(x,
 #' fit <- complexFit(rain_series, thr = 0.3))
 #' plotComplexGammaFit(rain_series, fit, xlab = "Rainfall (mm)")
 #' }
-plotComplexGammaFit <- function(x,
-                                fit,
+plotComplexGammaFit <- function(fit,
+                                x,
                                 legend = TRUE,
                                 ...) {
   # Input checks
@@ -336,9 +336,9 @@ plotComplexGammaFit <- function(x,
 #' Probability-Probability (P-P) plot to detect systematic biases or
 #' deviations in the distribution's tail.
 #'
-#' @param x A numeric vector of daily precipitation observations.
 #' @param fit A \code{HydroFit} object containing the estimated parameters using
 #' simpleFit or complexFit function.
+#' @param x A numeric vector of daily precipitation observations.
 #'
 #' @details
 #' The function automatically detects whether the input results (\code{fit})
@@ -368,7 +368,7 @@ plotComplexGammaFit <- function(x,
 #' }
 #'
 #' @export
-plotDiagnostic <- function(x, fit) {
+plotDiagnostic <- function(fit, x) {
 
   # Input checks
   if (!inherits(fit, "HydroFit")) {

@@ -311,19 +311,16 @@ setMethod("show", "Spells", function(object) {
 #'   (required to plot the histogram).
 #' @param ... Additional graphical parameters passed to the underlying
 #'   plotting functions.
+#' @export
 setMethod("plot", signature(x = "HydroFit", y = "numeric"),
           function(x, y, ...) {
 
-            # Count the number of parameters in the magnitude model to determine
-            # the plot type
             n <- length(x@magnitude_params)
 
             if (n == 2) {
-              # Simple Gamma
-              plotGammaFit(x = y, fit = x, ...)
+              plotGammaFit(fit = x, x = y, ...)
             } else if (n == 5) {
-              # Gamma mixture
-              plotComplexGammaFit(x = y, fit = x, ...)
+              plotComplexGammaFit(fit = x, x = y, ...)
             } else {
               stop("Unknown model type: magnitude_params must have 2 or 5 elements.")
             }

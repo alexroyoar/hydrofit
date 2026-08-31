@@ -286,7 +286,7 @@ and identify any potential issues with the models.
 
 ```{r}
 # Diagnostic plots for the simple Gamma fit
-plotDiagnostic(xdat$x, s.fit)
+plotDiagnostic(s.fit, xdat$x)
 ```
 
 The first plot shows the CDF comparison ($F_X= P(X \leq x)$) between the empirical data and 
@@ -295,7 +295,7 @@ fit would coincide with the bisectoral line in the PP plot.
 
 ```{r}
 # Diagnostic plots for the mixture of Gammas
-plotDiagnostic(xdat$y, c.fit)
+plotDiagnostic(c.fit, xdat$y)
 ```
 
 The diagnostic plots for the mixture model show a similar comparison between the empirical 

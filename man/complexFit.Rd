@@ -4,7 +4,14 @@
 \alias{complexFit}
 \title{Fit a Gamma-Bernoulli Mixture Model with a Bi-Modal Gamma Magnitude}
 \usage{
-complexFit(x, thr = 0.1, w = 0.7, na.rm = TRUE, use.decluster = FALSE)
+complexFit(
+  x,
+  thr = 0.1,
+  w = 0.7,
+  na.rm = TRUE,
+  use.decluster = FALSE,
+  max.iter = 3000
+)
 }
 \arguments{
 \item{x}{A numeric vector of daily rainfall observations.}
@@ -19,6 +26,9 @@ the mixture of Gammas. Default is 0.7.}
 
 \item{use.decluster}{Logical. If TRUE, applies a simple de-clustering by keeping
 only the maximum value in each cluster of consecutive wet days. Default is FALSE.}
+
+\item{max.iter}{Maximum number of iterations allowed for the internal optimization
+with \code{optim()}. Default is 3000.}
 }
 \value{
 An object of class \code{HydroFit} containing:

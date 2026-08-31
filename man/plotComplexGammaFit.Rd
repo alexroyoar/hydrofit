@@ -4,13 +4,13 @@
 \alias{plotComplexGammaFit}
 \title{Plot Bimodal Gamma Mixture Fit for Rainfall Magnitudes}
 \usage{
-plotComplexGammaFit(x, fit, legend = TRUE, ...)
+plotComplexGammaFit(fit, x, legend = TRUE, ...)
 }
 \arguments{
-\item{x}{A numeric vector containing the rainfall observations.}
-
 \item{fit}{A \code{HydroFit} object containing the estimated parameters using
 the complexFit function.}
+
+\item{x}{A numeric vector containing the rainfall observations.}
 
 \item{legend}{Logical. If TRUE, legend will be displayed in the plot. Default
 is TRUE.}
