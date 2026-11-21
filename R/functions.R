@@ -125,6 +125,13 @@ Quantile <- function(fit,
   v.cov <- fit@vcov
   thr <- fit@thr
 
+  # Dimensions alignment: Ensure covariance matrix matches the number of parameters
+  if (nrow(v.cov) > length(theta_hat)) {
+    n <- nrow(v.cov) - length(theta_hat)
+    idx <- (n + 1):nrow(v.cov)
+    v.cov <- v.cov[idx, idx]
+  }
+
   # Point estimate of the total rainfall quantile (excess + threshold)
   qq <- getQuantile(theta_hat, p = p, thr = thr)
 
