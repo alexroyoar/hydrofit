@@ -463,7 +463,8 @@ simpleFitMLE <- function(x,
   th <- fit$par
 
   # Back-transform parameters to original scale
-  p <- plogis(th[1]) # Rain probability
+  # p <- plogis(th[1]) # Rain probability
+  p <- p0
   alpha <- exp(th[2]) # Gamma shape
   beta <- exp(th[3]) # Gamma scale
 
@@ -682,7 +683,8 @@ complexFitMLE <- function(x,
   th <- fit$par
 
   # Back-transform parameters to original scale
-  p <- plogis(th[1]) # Rain probability
+  # p <- plogis(th[1]) # Rain probability
+  p <- p0
   v <- plogis(th[2]) # Mixture weight
   alpha1 <- exp(th[3]) # Gamma 1 shape
   beta1 <- exp(th[4]) # Gamma 1 scale
