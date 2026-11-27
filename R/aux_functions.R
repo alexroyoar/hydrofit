@@ -543,14 +543,28 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
 #'     }
 #' }
 #'
+#' The log-likelihood is separable into an occurrence term and a magnitude term:
+#' \deqn{\ell(\theta) = n_1 \log p + n_0 \log(1 - p) + \sum_i \log f(y_i)}
+#' where \eqn{n_1} and \eqn{n_0} are the number of wet and dry days in the
+#' \emph{original} series \code{x}, and \eqn{y_i} are the magnitude excesses.
+#' When the magnitudes come from a declustered series, the occurrence term is
+#' still computed on the full series, so the estimate of \eqn{p} (and its
+#' standard error) always refers to the daily probability of rain. Because the
+#' two terms share no parameters, the Hessian is block-diagonal and both blocks
+#' can be interpreted separately.
+#'
 #' Numerical stability is ensured by bounding probabilities away from 0 and 1
 #' and by preventing log(0) evaluations.
 #'
 #' @param theta Numeric vector of model parameters in transformed (unconstrained) space.
-#' @param x Numeric vector of rainfall observations.
+#' @param x Numeric vector of rainfall observations (the original, non-declustered
+#'   series). Used to count wet and dry days for the occurrence term.
 #' @param thr Numeric threshold below which observations are treated as no-rain events.
 #' @param complex Logical. If \code{TRUE}, a two-component Gamma mixture is used
 #'   for rainfall magnitude; otherwise a single Gamma distribution is used.
+#' @param magnitude Optional numeric vector of magnitude excesses over \code{thr}
+#'   (e.g., the peaks of a declustered series). If \code{NULL} (default), all
+#'   wet-day excesses of \code{x} are used.
 #'
 #' @return A single numeric value: the negative log-likelihood of the model.
 #'
@@ -567,11 +581,16 @@ bootstrapError <- function(magnitude, n.iter = 100, t.grid, model) {
 loglik <- function(theta,
                    x,
                    thr = 0.1,
-                   complex = FALSE) {
-  # Data separation into dry and wet observations
-  x0 <- x <= thr # indicator for dry days (no rain)
-  x1 <- x > thr # indicator for wet days (rain)
-  x.idx <- x[x1] - thr # positive rainfall amounts
+                   complex = FALSE,
+                   magnitude = NULL) {
+  # Occurrence: wet and dry day counts always from the original series
+  n1 <- sum(x > thr, na.rm = TRUE)  # wet days
+  n0 <- sum(x <= thr, na.rm = TRUE) # dry days
+
+  # Magnitude: declustered excesses if provided, otherwise all wet-day excesses
+  if (is.null(magnitude)) {
+    magnitude <- x[!is.na(x) & x > thr] - thr
+  }
 
   # Bernoulli parameter (rain occurrence probability)
   p <- plogis(theta[1])   # transform from logit scale to (0,1)
@@ -579,13 +598,13 @@ loglik <- function(theta,
   # Numerical stability: avoid probabilities at exact boundaries
   p <- min(max(p, 1e-12), 1 - 1e-12)
 
-  # Likelihood contribution from dry days
-  # log P(X = 0) = log(1 - p), summed over all dry observations
-  ll0 <- sum(x0) * log(1 - p)
+  # Occurrence log-likelihood (Bernoulli): n1 * log(p) + n0 * log(1 - p)
+  ll.occ <- n1 * log(p) + n0 * log(1 - p)
 
-  # Likelihood contribution from wet days
+  # Magnitude log-likelihood
+  x.idx <- magnitude
   if (length(x.idx) == 0) {
-    ll1 <- 0  # no contribution if no positive observations
+    ll.mag <- 0  # no contribution if no positive observations
   } else {
     if (!complex) {
       # SIMPLE MODEL: single Gamma distribution
@@ -614,12 +633,12 @@ loglik <- function(theta,
     # Numerical stability: avoid log(0)
     dens <- pmax(dens, 1e-12)
 
-    # Log-likelihood contribution from positive values
-    ll1 <- sum(log(p) + log(dens))
+    # Log-likelihood contribution from the magnitudes
+    ll.mag <- sum(log(dens))
   }
 
   # Return negative log-likelihood
-  return(-(ll0 + ll1))
+  return(-(ll.occ + ll.mag))
 }
 
 

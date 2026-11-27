@@ -9,11 +9,10 @@ x <- c(mag, rep(0, n * 0.3))
 test_that("simpleFit input validation works", {
   expect_error(simpleFit("no es numerico"), "x must be a numeric vector.")
   expect_error(simpleFit(x, thr = -1), "Threshold must be non-negative.")
-  expect_error(simpleFit(x, conf.method = "invalid_method"), "'arg' should be one of")
 })
 
 test_that("simpleFit returns an S4 HydroFit object with correct dimensions", {
-  res <- simpleFit(x, thr = 0.1, conf.method = "sandwich")
+  res <- simpleFit(x, thr = 0.1)
 
   expect_s4_class(res, "HydroFit")
   expect_length(res@magnitude_params, 2)
@@ -28,24 +27,20 @@ test_that("Estimation is accurate for controlled synthetic data", {
   true_scale <- 10
   large_sample <- rgamma(500, shape = true_shape, scale = true_scale)
 
-  fit <- simpleFit(large_sample, thr = 0, conf.method = "sandwich")
+  fit <- simpleFit(large_sample, thr = 0)
 
   # Tolerance of 15% since ECF is a moment/frequency estimator
   expect_equal(as.numeric(fit@magnitude_params["shape"]), true_shape, tolerance = 0.15)
   expect_equal(as.numeric(fit@magnitude_params["scale"]), true_scale, tolerance = 0.15)
 })
 
-test_that("Bootstrap and Sandwich methods both return valid vcov matrices", {
-  # Sandwich test
-  res_sand <- simpleFit(x, thr = 0.1, conf.method = "sandwich")
-  expect_true(is.matrix(res_sand@vcov))
-  expect_equal(dim(res_sand@vcov), c(2, 2))
-
-  # Bootsrap test with few iterations for speed
-  res_boot <- simpleFit(x, thr = 0.1, conf.method = "bootstrap")
+test_that("simpleFit bootstrap returns a valid vcov matrix", {
+  res_boot <- simpleFit(x, thr = 0.1)
 
   expect_true(is.matrix(res_boot@vcov))
+  expect_equal(dim(res_boot@vcov), c(2, 2))
   expect_true(all(diag(res_boot@vcov) >= 0)) # Non-negative variances
+  expect_length(res_boot@se_params, 2)
 })
 
 test_that("na.rm parameter works correctly", {
@@ -70,7 +65,7 @@ test_that("complexFit returns an S4 HydroFit object with 5 parameters", {
   mix_data <- c(rgamma(150, shape = 1, scale = 5),
                 rgamma(150, shape = 5, scale = 20))
 
-  res <- complexFit(mix_data, thr = 0.1, conf.method = "sandwich")
+  res <- complexFit(mix_data, thr = 0.1)
 
   # Structural expectations
   expect_s4_class(res, "HydroFit")
@@ -90,7 +85,7 @@ test_that("complexFit handles non-convergence and small samples gracefully", {
   # Optimization might throw warnings about NaNs or lack of convergence
   # We test that the function completes without error
   res <- suppressWarnings(
-    complexFit(small_data, thr = 0, conf.method = "bootstrap")
+    complexFit(small_data, thr = 0)
   )
 
   expect_s4_class(res, "HydroFit")
@@ -104,7 +99,7 @@ test_that("complexFit bootstrap returns SE and VCOV for all parameters", {
   mix_data <- c(rgamma(100, 2, 5), rgamma(100, 10, 2))
 
   # Note: ensure complexFit passes n.iter to bootstrapError if configurable
-  res <- complexFit(mix_data, thr = 0, conf.method = "bootstrap")
+  res <- complexFit(mix_data, thr = 0)
 
   # Validate Uncertainty outputs
   expect_length(res@se_params, 5)
@@ -115,20 +110,18 @@ test_that("complexFit bootstrap returns SE and VCOV for all parameters", {
   expect_true(all(diag(res@vcov) >= 0))
 })
 
-test_that("complexFit sandwich scaling is consistent with data magnitude", {
+test_that("complexFit scaling is consistent with data magnitude", {
   set.seed(42)
   mu_scale <- 20
   mix_data <- c(rgamma(100, 2, 5), rgamma(100, 5, 10)) * mu_scale
 
-  # We use sandwich here
-  res <- complexFit(mix_data, thr = 0, conf.method = "sandwich")
+  res <- complexFit(mix_data, thr = 0)
 
   # 1. Check parameters (these should always be numeric even if vcov fails)
   expect_gt(as.numeric(res@magnitude_params["beta1"]), 1)
   expect_gt(as.numeric(res@magnitude_params["beta2"]), 1)
 
   # 2. Check VCOV only if it's not NULL/NA (Conditional expectation)
-  # In complex mixtures, sandwich often fails to invert the Hessian
   if (!is.null(res@vcov) && !all(is.na(res@vcov))) {
     beta2_var <- res@vcov["beta2", "beta2"]
     if (!is.na(beta2_var)) {
@@ -256,3 +249,69 @@ test_that("MLE vs ECF (simpleFit): comparable results", {
                as.numeric(fit_ecf@magnitude_params["shape"]), tolerance = 0.2)
 })
 
+
+# --- Mixture weight validation ---
+
+test_that("complexFit and complexFitMLE validate the mixture weight w", {
+  for (f in list(complexFit, complexFitMLE)) {
+    expect_error(f(x, w = "a"), "Mixture weight w must be a single numeric value.")
+    expect_error(f(x, w = c(0.5, 0.6)), "Mixture weight w must be a single numeric value.")
+    expect_error(f(x, w = 1.2), "Mixture weight w must be in \\(0, 1\\).")
+  }
+})
+
+# --- Rain probability in MLE fits (occurrence term uses the full series) ---
+
+test_that("MLE rain probability equals n1/n with and without declustering", {
+  set.seed(2024)
+  sim <- simulateRain(3000, p01 = 0.25, p11 = 0.65, alpha = 0.8, beta = 8)
+  p_emp <- mean(sim > 0.1)
+
+  for (dec in c(FALSE, TRUE)) {
+    fit_s <- suppressWarnings(simpleFitMLE(sim, thr = 0.1, use.decluster = dec))
+    fit_c <- suppressWarnings(complexFitMLE(sim, thr = 0.1, use.decluster = dec))
+
+    expect_equal(fit_s@rain_prob, p_emp, tolerance = 1e-4)
+    expect_equal(fit_c@rain_prob, p_emp, tolerance = 1e-4)
+  }
+})
+
+test_that("MLE and ECF rain probabilities agree when declustering", {
+  set.seed(2024)
+  sim <- simulateRain(3000, p01 = 0.25, p11 = 0.65, alpha = 0.8, beta = 8)
+
+  fit_mle <- simpleFitMLE(sim, thr = 0.1, use.decluster = TRUE)
+  fit_ecf <- simpleFit(sim, thr = 0.1, use.decluster = TRUE)
+
+  expect_equal(fit_mle@rain_prob, fit_ecf@rain_prob, tolerance = 1e-4)
+  # The declustered peak proportion must NOT be what is reported
+  expect_gt(fit_mle@rain_prob, mean(decluster(sim, thr = 0.1) > 0.1))
+})
+
+test_that("MLE standard error of p matches the Bernoulli standard error", {
+  set.seed(2024)
+  sim <- simulateRain(3000, p01 = 0.25, p11 = 0.65, alpha = 0.8, beta = 8)
+  p_emp <- mean(sim > 0.1)
+  se_bern <- sqrt(p_emp * (1 - p_emp) / length(sim))
+
+  for (dec in c(FALSE, TRUE)) {
+    fit <- simpleFitMLE(sim, thr = 0.1, use.decluster = dec)
+    expect_equal(as.numeric(fit@se_params["p"]), se_bern, tolerance = 1e-2)
+  }
+})
+
+test_that("Declustering only changes the magnitude part of the MLE fit", {
+  set.seed(2024)
+  sim <- simulateRain(3000, p01 = 0.25, p11 = 0.65, alpha = 0.8, beta = 8)
+  thr <- 0.1
+
+  fit_dec <- simpleFitMLE(sim, thr = thr, use.decluster = TRUE)
+
+  # Same magnitude estimates as a plain Gamma MLE on the declustered peaks
+  peaks <- decluster(sim, thr = thr)
+  y <- peaks[peaks > thr] - thr
+  nll <- function(th) -sum(dgamma(y, shape = exp(th[1]), scale = exp(th[2]), log = TRUE))
+  ref <- exp(optim(c(0, log(mean(y))), nll, method = "BFGS")$par)
+
+  expect_equal(as.numeric(fit_dec@magnitude_params), ref, tolerance = 1e-3)
+})

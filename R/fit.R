@@ -343,6 +343,12 @@ complexFit <- function(x,
 #' Standard errors are obtained from the inverse Hessian matrix and
 #' transformed to the original parameter scale using the delta method.
 #'
+#' The occurrence probability \eqn{p} is always estimated on the full series
+#' (\eqn{\hat{p} = n_1 / n}), even when \code{use.decluster = TRUE}. In that case
+#' only the magnitude term of the likelihood uses the declustered peaks, so
+#' \eqn{p} and its standard error refer to the daily probability of rain and are
+#' comparable with the ECF fits. See \code{\link{loglik}}.
+#'
 #' @param x Numeric vector of rainfall observations.
 #' @param thr Numeric threshold below which observations are treated as dry days.
 #' @param na.rm Logical. If \code{TRUE}, missing values are removed.
@@ -409,12 +415,6 @@ simpleFitMLE <- function(x,
   # Occurrence: Extract original positive observations above threshold
   wet.days <- x[x > thr]
 
-  # Initial estimate for rain probability (Bernoulli part) using full series
-  p0 <- mean(x > thr)
-
-  # Avoid boundary values (0 or 1) for numerical stability
-  p0 <- min(max(p0, 1e-6), 1 - 1e-6)
-
   # De-clustering (optional): If decluster is provided, apply a simple de-clustering
   if (use.decluster) {
     # if TRUE, we apply a simple de-clustering by keeping only the maximum value
@@ -424,7 +424,6 @@ simpleFitMLE <- function(x,
     magnitude <- x.dec[x.dec > thr] - thr
   } else {
     # if FALSE, we use all the wet days without de-clustering
-    x.dec <- x
     magnitude <- wet.days - thr
   }
 
@@ -454,7 +453,8 @@ simpleFitMLE <- function(x,
   fit <- optim(
     theta.init,
     loglik,
-    x = x.dec,
+    x = x, # full series: occurrence term
+    magnitude = magnitude, # (declustered) excesses: magnitude term
     thr = thr,
     complex = FALSE,
     method = "BFGS",
@@ -465,8 +465,7 @@ simpleFitMLE <- function(x,
   th <- fit$par
 
   # Back-transform parameters to original scale
-  # p <- plogis(th[1]) # Rain probability
-  p <- p0
+  p <- plogis(th[1]) # Rain probability (MLE, equals n1 / n)
   alpha <- exp(th[2]) # Gamma shape
   beta <- exp(th[3]) # Gamma scale
 
@@ -540,6 +539,12 @@ simpleFitMLE <- function(x,
 #'
 #' Standard errors are obtained from the inverse Hessian matrix and
 #' transformed to the original parameter scale using the delta method.
+#'
+#' The occurrence probability \eqn{p} is always estimated on the full series
+#' (\eqn{\hat{p} = n_1 / n}), even when \code{use.decluster = TRUE}. In that case
+#' only the magnitude term of the likelihood uses the declustered peaks, so
+#' \eqn{p} and its standard error refer to the daily probability of rain and are
+#' comparable with the ECF fits. See \code{\link{loglik}}.
 #'
 #' @param x Numeric vector of rainfall observations.
 #' @param thr Numeric threshold below which observations are treated as dry days.
@@ -622,12 +627,6 @@ complexFitMLE <- function(x,
   # Occurrence: Extract original positive observations above threshold
   wet.days <- x[x > thr]
 
-  # Initial estimate for rain probability (Bernoulli part) using full series
-  p0 <- mean(x > thr)
-
-  # Avoid boundary values (0 or 1) for numerical stability
-  p0 <- min(max(p0, 1e-6), 1 - 1e-6)
-
   # De-clustering (optional): If decluster is provided, apply a simple de-clustering
   if (use.decluster) {
     # if TRUE, we apply a simple de-clustering by keeping only the maximum value
@@ -637,7 +636,6 @@ complexFitMLE <- function(x,
     magnitude <- x.dec[x.dec > thr] - thr
   } else {
     # if FALSE, we use all the wet days without de-clustering
-    x.dec <- x
     magnitude <- wet.days - thr
   }
 
@@ -674,7 +672,8 @@ complexFitMLE <- function(x,
   fit <- optim(
     theta.init,
     loglik,
-    x = x.dec,
+    x = x, # full series: occurrence term
+    magnitude = magnitude, # (declustered) excesses: magnitude term
     thr = thr,
     complex = TRUE,
     control = list(maxit = max.iter),
@@ -686,8 +685,7 @@ complexFitMLE <- function(x,
   th <- fit$par
 
   # Back-transform parameters to original scale
-  # p <- plogis(th[1]) # Rain probability
-  p <- p0
+  p <- plogis(th[1]) # Rain probability (MLE, equals n1 / n)
   v <- plogis(th[2]) # Mixture weight
   alpha1 <- exp(th[3]) # Gamma 1 shape
   beta1 <- exp(th[4]) # Gamma 1 scale

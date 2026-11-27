@@ -36,6 +36,7 @@ test_that("Quantile returns valid HydroQuantile objects", {
   # Mocking a HydroFit object for testing
   mock_fit <- new("HydroFit",
                   rain_prob = 0.2,
+                  thr = 0.1,
                   magnitude_params = c(shape = 2, scale = 10),
                   vcov = diag(c(0.01, 0.01)), # Simple diagonal covariance
                   convergence = TRUE)
@@ -55,6 +56,7 @@ test_that("Quantile returns valid HydroQuantile objects", {
 test_that("returnPeriod propagates uncertainty via Delta Method", {
   mock_fit <- new("HydroFit",
                   rain_prob = 0.1,
+                  thr = 0.1,
                   magnitude_params = c(shape = 1.5, scale = 8),
                   vcov = matrix(c(0.02, 0.001, 0.001, 0.02), 2, 2),
                   convergence = TRUE)
@@ -106,4 +108,39 @@ test_that("Helper density functions work", {
 
   p_mix <- c(w = 0.5, alpha1 = 2, beta1 = 5, alpha2 = 10, beta2 = 10)
   expect_equal(length(biModalGamma(c(1, 10, 20), p_mix)), 3)
+})
+
+# --- Quantile / returnPeriod with real fits ---
+
+test_that("Quantile and returnPeriod work with ECF and MLE fits", {
+  set.seed(7)
+  sim <- simulateRain(3000, p01 = 0.3, p11 = 0.6, alpha = 0.8, beta = 8)
+
+  fits <- list(
+    simpleFit(sim),
+    simpleFitMLE(sim),
+    suppressWarnings(complexFitMLE(sim))
+  )
+
+  for (fit in fits) {
+    q <- Quantile(fit, p = cumprob(fit@rain_prob, rp = 10))
+    rp <- returnPeriod(fit, x = 60)
+
+    expect_s4_class(q, "HydroQuantile")
+    expect_s4_class(rp, "HydroInference")
+    expect_true(is.finite(q@std_error))
+    expect_true(is.finite(rp@std_error))
+  }
+})
+
+test_that("Quantile and returnPeriod fail clearly when vcov is NULL", {
+  fit <- new("HydroFit",
+             rain_prob = 0.2,
+             thr = 0.1,
+             magnitude_params = c(shape = 2, scale = 10),
+             vcov = NULL,
+             convergence = FALSE)
+
+  expect_error(Quantile(fit, p = 0.95), "vcov is NULL")
+  expect_error(returnPeriod(fit, x = 50), "vcov is NULL")
 })

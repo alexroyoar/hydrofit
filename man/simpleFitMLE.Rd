@@ -50,6 +50,12 @@ negative log-likelihood using the BFGS algorithm.
 Standard errors are obtained from the inverse Hessian matrix and
 transformed to the original parameter scale using the delta method.
 
+The occurrence probability \eqn{p} is always estimated on the full series
+(\eqn{\hat{p} = n_1 / n}), even when \code{use.decluster = TRUE}. In that case
+only the magnitude term of the likelihood uses the declustered peaks, so
+\eqn{p} and its standard error refer to the daily probability of rain and are
+comparable with the ECF fits. See \code{\link{loglik}}.
+
 Parameter vector structure in transformed space:
 \itemize{
   \item \code{theta[1]}: logit of rainfall probability \eqn{p}

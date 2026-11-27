@@ -4,17 +4,22 @@
 \alias{loglik}
 \title{Negative Log-Likelihood for Rainfall Mixture Models}
 \usage{
-loglik(theta, x, thr = 0.1, complex = FALSE)
+loglik(theta, x, thr = 0.1, complex = FALSE, magnitude = NULL)
 }
 \arguments{
 \item{theta}{Numeric vector of model parameters in transformed (unconstrained) space.}
 
-\item{x}{Numeric vector of rainfall observations.}
+\item{x}{Numeric vector of rainfall observations (the original, non-declustered
+series). Used to count wet and dry days for the occurrence term.}
 
 \item{thr}{Numeric threshold below which observations are treated as no-rain events.}
 
 \item{complex}{Logical. If \code{TRUE}, a two-component Gamma mixture is used
 for rainfall magnitude; otherwise a single Gamma distribution is used.}
+
+\item{magnitude}{Optional numeric vector of magnitude excesses over \code{thr}
+(e.g., the peaks of a declustered series). If \code{NULL} (default), all
+wet-day excesses of \code{x} are used.}
 }
 \value{
 A single numeric value: the negative log-likelihood of the model.
@@ -49,6 +54,16 @@ The parameter vector \code{theta} is defined on an unconstrained scale:
       \item \code{theta[3:6]}: log(shape) and log(scale) for each Gamma component
     }
 }
+
+The log-likelihood is separable into an occurrence term and a magnitude term:
+\deqn{\ell(\theta) = n_1 \log p + n_0 \log(1 - p) + \sum_i \log f(y_i)}
+where \eqn{n_1} and \eqn{n_0} are the number of wet and dry days in the
+\emph{original} series \code{x}, and \eqn{y_i} are the magnitude excesses.
+When the magnitudes come from a declustered series, the occurrence term is
+still computed on the full series, so the estimate of \eqn{p} (and its
+standard error) always refers to the daily probability of rain. Because the
+two terms share no parameters, the Hessian is block-diagonal and both blocks
+can be interpreted separately.
 
 Numerical stability is ensured by bounding probabilities away from 0 and 1
 and by preventing log(0) evaluations.
