@@ -27,8 +27,12 @@
 #' Parzen, E. (1962). On estimation of a probability density function and mode.
 #' \emph{The Annals of Mathematical Statistics}.
 #'
-#' # The ECF at t=0 is always 1 + 0i
+#' @examples
+#' \dontrun{
+#' ecf_results <- ecf(rgamma(100, shape = 2, scale = 1), t = c(0, 0.5, 1))
+#' # The ECF at t = 0 is always 1 + 0i
 #' ecf_results[1]
+#' }
 ecf <- function(data, t) {
   # t * x matrix
   args <- outer(t, data)

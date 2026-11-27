@@ -35,7 +35,7 @@
 #' @examples
 #' \dontrun{
 #' # Assuming you have a series 'rain_data' and a HydroFit object 'my_fit'
-#' plotGammaFit(rain_data, fit = my_fit, xlab = "Precipitation (mm)")
+#' plotGammaFit(my_fit, rain_data, xlab = "Precipitation (mm)")
 #' }
 plotGammaFit <- function(fit,
                          x,
@@ -190,8 +190,8 @@ plotGammaFit <- function(fit,
 #'
 #' @examples
 #' \dontrun{
-#' fit <- complexFit(rain_series, thr = 0.3))
-#' plotComplexGammaFit(rain_series, fit, xlab = "Rainfall (mm)")
+#' fit <- complexFit(rain_series, thr = 0.3)
+#' plotComplexGammaFit(fit, rain_series, xlab = "Rainfall (mm)")
 #' }
 plotComplexGammaFit <- function(fit,
                                 x,
@@ -364,7 +364,7 @@ plotComplexGammaFit <- function(fit,
 #' \dontrun{
 #' # Example usage:
 #' fit_results <- simpleFit(rain_data)
-#' plotDiagnostic(rain_data, fit_results)
+#' plotDiagnostic(fit_results, rain_data)
 #' }
 #'
 #' @export
@@ -661,8 +661,9 @@ plotSpells <- function(spells) {
 #'
 #' @examples
 #' \dontrun{
-#' # Assuming 'res' is the output from your transition analysis
-#' plotTransitionMatrix(res$transitions)
+#' # plotTransitionMatrix() takes the whole 'Spells' object
+#' res <- analyzeSpells(rain_data, thr = 0.1)
+#' plotTransitionMatrix(res)
 #' }
 plotTransitionMatrix <- function(spells) {
 

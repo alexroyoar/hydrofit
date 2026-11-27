@@ -24,6 +24,9 @@ standard errors were not requested during the fit, this method may return
 \code{NULL}.
 }
 \examples{
-# Assuming 'res1' is a HydroFit object
-# vcov_mat <- vcov(res1)setGeneric("vcov")
+\dontrun{
+x <- simulateRain(5000, p01 = 0.3, p11 = 0.6, alpha = 0.8, beta = 8)
+fit <- simpleFitMLE(x, thr = 0.1)
+vcov(fit) # equivalent to fit@vcov
+}
 }

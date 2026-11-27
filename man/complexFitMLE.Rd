@@ -86,7 +86,8 @@ lead to unstable standard error estimates or failure of inversion.
 x <- rgamma(200, shape = 2, scale = 5)
 x[sample(1:200, 50)] <- 0
 fit <- complexFitMLE(x, thr = 0.1)
-print(fit$magnitude_params)
+fit@magnitude_params
+fit@se_params
 }
 
 }

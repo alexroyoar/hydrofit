@@ -41,6 +41,7 @@ the count to maintain the temporal structure of the first-order Markov Chain.
 \dontrun{
 rain_series <- c(0, 0, 5.2, 10.1, 0, 0, 0, 2.5, 0)
 spells <- analyzeSpells(rain_series, thr = 0.1)
-print(spells$transitions)
+spells@transitions
+spells@averages
 }
 }

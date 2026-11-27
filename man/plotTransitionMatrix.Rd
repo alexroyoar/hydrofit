@@ -30,7 +30,8 @@ transitions.
 }
 \examples{
 \dontrun{
-# Assuming 'res' is the output from your transition analysis
-plotTransitionMatrix(res$transitions)
+# plotTransitionMatrix() takes the whole 'Spells' object
+res <- analyzeSpells(rain_data, thr = 0.1)
+plotTransitionMatrix(res)
 }
 }

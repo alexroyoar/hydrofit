@@ -49,7 +49,8 @@
 #' rain_data <- rgamma(100, shape = 2, scale = 5)
 #' rain_data[sample(1:100, 30)] <- 0 # Add some dry days
 #' fit <- simpleFit(rain_data, thr = 0.05)
-#' print(fit$magnitude_params)
+#' fit@magnitude_params
+#' fit@rain_prob
 #' }
 simpleFit <- function(x,
                       thr = 0.1,
@@ -210,11 +211,11 @@ complexFit <- function(x,
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
+  if (!is.numeric(w) || length(w) != 1) {
+    stop("Mixture weight w must be a single numeric value.")
+  }
   if (w <= 0 || w >= 1) {
     stop("Mixture weight w must be in (0, 1).")
-  }
-  if (!is.numeric(w)) {
-    stop("Mixture weight w must be numeric.")
   }
   if (!is.numeric(max.iter)) {
     stop("Max.iter parameter must be numeric.")
@@ -383,7 +384,8 @@ complexFit <- function(x,
 #' x <- rgamma(100, shape = 2, scale = 3)
 #' x[sample(1:100, 20)] <- 0
 #' fit <- simpleFitMLE(x, thr = 0.1)
-#' print(fit$magnitude_params)
+#' fit@magnitude_params
+#' fit@se_params
 #' }
 #'
 #' @export
@@ -584,7 +586,8 @@ simpleFitMLE <- function(x,
 #' x <- rgamma(200, shape = 2, scale = 5)
 #' x[sample(1:200, 50)] <- 0
 #' fit <- complexFitMLE(x, thr = 0.1)
-#' print(fit$magnitude_params)
+#' fit@magnitude_params
+#' fit@se_params
 #' }
 #'
 #' @export
@@ -601,11 +604,11 @@ complexFitMLE <- function(x,
   if (thr < 0) {
     stop("Threshold must be non-negative.")
   }
+  if (!is.numeric(w) || length(w) != 1) {
+    stop("Mixture weight w must be a single numeric value.")
+  }
   if (w <= 0 || w >= 1) {
     stop("Mixture weight w must be in (0, 1).")
-  }
-  if (!is.numeric(w)) {
-    stop("Mixture weight w must be numeric.")
   }
   if (!is.numeric(max.iter)) {
     stop("Max.iter parameter must be numeric.")

@@ -73,7 +73,8 @@ parameter space to the natural parameter scale.
 x <- rgamma(100, shape = 2, scale = 3)
 x[sample(1:100, 20)] <- 0
 fit <- simpleFitMLE(x, thr = 0.1)
-print(fit$magnitude_params)
+fit@magnitude_params
+fit@se_params
 }
 
 }

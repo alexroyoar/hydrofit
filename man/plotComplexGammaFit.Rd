@@ -41,7 +41,7 @@ This function requires \code{biModalGamma} to be defined in the environment.
 }
 \examples{
 \dontrun{
-fit <- complexFit(rain_series, thr = 0.3))
-plotComplexGammaFit(rain_series, fit, xlab = "Rainfall (mm)")
+fit <- complexFit(rain_series, thr = 0.3)
+plotComplexGammaFit(fit, rain_series, xlab = "Rainfall (mm)")
 }
 }

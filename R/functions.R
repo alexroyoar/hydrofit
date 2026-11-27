@@ -69,7 +69,7 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #' @details
 #' The function calculates the return level (quantile) \eqn{x_p}. Quantiles are
 #' calculated on the excess scale and automatically shifted back
-#' using the threshold stored in \code{fit@threshold} (\eqn{x_p = y_p + \text{thr}})
+#' using the threshold stored in \code{fit@thr} (\eqn{x_p = y_p + \text{thr}}).
 #' While the underlying magnitude models are event-based, the reported \code{return_period}
 #' in the output is adjusted using the average rainfall frequency (\eqn{\lambda})
 #' and the chosen \code{scale} to ensure chronological consistency.
@@ -95,6 +95,9 @@ simulateRain <- function(n, p01, p11, alpha, beta, init = 0) {
 #'
 #' @examples
 #' \dontrun{
+#' x <- simulateRain(10000, p01 = 0.3, p11 = 0.6, alpha = 0.8, beta = 8)
+#' fit <- simpleFitMLE(x, thr = 0.1)
+#'
 #' # Standard workflow for a 100-year return level:
 #' p_100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")
 #' q_100 <- Quantile(fit, p = p_100, scale = "annual")
@@ -124,6 +127,13 @@ Quantile <- function(fit,
   theta_hat <- fit@magnitude_params
   v.cov <- fit@vcov
   thr <- fit@thr
+
+  # The covariance matrix is required for the Delta Method
+  if (is.null(v.cov)) {
+    stop("The 'fit' object has no variance-covariance matrix (vcov is NULL), ",
+         "probably because the Hessian could not be inverted. ",
+         "Uncertainty cannot be propagated with the Delta Method.")
+  }
 
   # Dimensions alignment: Ensure covariance matrix matches the number of parameters
   if (nrow(v.cov) > length(theta_hat)) {
@@ -193,6 +203,9 @@ Quantile <- function(fit,
 #'
 #' @examples
 #' \dontrun{
+#' x <- simulateRain(10000, p01 = 0.3, p11 = 0.6, alpha = 0.8, beta = 8)
+#' fit <- simpleFit(x, thr = 0.1)
+#'
 #' # Get the daily probability p for a 100-year return period
 #' p100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")
 #'
@@ -273,6 +286,22 @@ returnPeriod <- function(fit, x, scale = c("annual", "monthly", "daily")) {
   theta.hat <- fit@magnitude_params
   v.cov <- fit@vcov
   lambda <- fit@rain_prob * sc
+
+  # The covariance matrix is required for the Delta Method
+  if (is.null(v.cov)) {
+    stop("The 'fit' object has no variance-covariance matrix (vcov is NULL), ",
+         "probably because the Hessian could not be inverted. ",
+         "Uncertainty cannot be propagated with the Delta Method.")
+  }
+
+  # Dimensions alignment: MLE fits include the occurrence probability (and
+  # possibly other parameters) in the covariance matrix. Keep only the block
+  # corresponding to the magnitude parameters.
+  if (nrow(v.cov) > length(theta.hat)) {
+    n <- nrow(v.cov) - length(theta.hat)
+    idx <- (n + 1):nrow(v.cov)
+    v.cov <- v.cov[idx, idx]
+  }
 
   # Point estimate
   est.rp <- rp.mapping(params = theta.hat, x.val = x, lam = lambda, thr = fit@thr)

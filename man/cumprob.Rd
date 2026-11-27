@@ -35,6 +35,9 @@ specified \code{scale}.
 }
 \examples{
 \dontrun{
+x <- simulateRain(10000, p01 = 0.3, p11 = 0.6, alpha = 0.8, beta = 8)
+fit <- simpleFit(x, thr = 0.1)
+
 # Get the daily probability p for a 100-year return period
 p100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")
 

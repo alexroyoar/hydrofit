@@ -34,7 +34,7 @@ Automatically retrieves the model threshold from the fitted object.
 \details{
 The function calculates the return level (quantile) \eqn{x_p}. Quantiles are
 calculated on the excess scale and automatically shifted back
-using the threshold stored in \code{fit@threshold} (\eqn{x_p = y_p + \text{thr}})
+using the threshold stored in \code{fit@thr} (\eqn{x_p = y_p + \text{thr}}).
 While the underlying magnitude models are event-based, the reported \code{return_period}
 in the output is adjusted using the average rainfall frequency (\eqn{\lambda})
 and the chosen \code{scale} to ensure chronological consistency.
@@ -48,6 +48,9 @@ where \eqn{\nabla g} is the gradient of the quantile function.
 }
 \examples{
 \dontrun{
+x <- simulateRain(10000, p01 = 0.3, p11 = 0.6, alpha = 0.8, beta = 8)
+fit <- simpleFitMLE(x, thr = 0.1)
+
 # Standard workflow for a 100-year return level:
 p_100 <- cumprob(fit@rain_prob, rp = 100, scale = "annual")
 q_100 <- Quantile(fit, p = p_100, scale = "annual")

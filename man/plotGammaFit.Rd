@@ -43,6 +43,6 @@ defined in the environment.
 \examples{
 \dontrun{
 # Assuming you have a series 'rain_data' and a HydroFit object 'my_fit'
-plotGammaFit(rain_data, fit = my_fit, xlab = "Precipitation (mm)")
+plotGammaFit(my_fit, rain_data, xlab = "Precipitation (mm)")
 }
 }

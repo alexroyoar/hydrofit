@@ -32,10 +32,14 @@ The function utilizes \code{\link[base]{outer}} to generate a matrix of
 all products between \code{t} and \code{data}, allowing for vectorized
 computation of the means.
 }
+\examples{
+\dontrun{
+ecf_results <- ecf(rgamma(100, shape = 2, scale = 1), t = c(0, 0.5, 1))
+# The ECF at t = 0 is always 1 + 0i
+ecf_results[1]
+}
+}
 \references{
 Parzen, E. (1962). On estimation of a probability density function and mode.
 \emph{The Annals of Mathematical Statistics}.
-
-# The ECF at t=0 is always 1 + 0i
-ecf_results[1]
 }

@@ -45,7 +45,7 @@ corner, and the grid is rendered behind the main data lines.
 \dontrun{
 # Example usage:
 fit_results <- simpleFit(rain_data)
-plotDiagnostic(rain_data, fit_results)
+plotDiagnostic(fit_results, rain_data)
 }
 
 }

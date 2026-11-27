@@ -58,6 +58,7 @@ for the optimization step.
 rain_data <- rgamma(100, shape = 2, scale = 5)
 rain_data[sample(1:100, 30)] <- 0 # Add some dry days
 fit <- simpleFit(rain_data, thr = 0.05)
-print(fit$magnitude_params)
+fit@magnitude_params
+fit@rain_prob
 }
 }
