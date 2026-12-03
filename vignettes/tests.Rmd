@@ -1,0 +1,166 @@
+---
+title: "Tests hydrofit"
+author: "Alejandro Royo"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(hydrofit)
+```
+
+
+```{r message=FALSE, warning=FALSE, echo=FALSE}
+library(DT)
+devtools::load_all(".")
+
+# ── Auxiliares ───────────────────────────────────────────────────────────────
+get_season <- function(date) {
+  month <- as.integer(format(as.Date(date), "%m"))
+  season_map <- c(
+    "1"="Winter","2"="Winter","3"="Spring","4"="Spring","5"="Spring",
+    "6"="Summer","7"="Summer","8"="Summer","9"="Autumn",
+    "10"="Autumn","11"="Autumn","12"="Winter"
+  )
+  unname(season_map[as.character(month)])
+}
+
+get_return_level <- function(mod, rp = 100) {
+  tryCatch({
+    p <- cumprob(rain_prob = mod@rain_prob, rp = rp)
+    q <- Quantile(mod, p)
+    round(q@estimate, 4)
+  }, error = function(e) NA_real_)
+}
+
+# ── Configuración de los cuatro métodos ──────────────────────────────────────
+fit_configs <- list(
+  list(fn = simpleFit,     model = "Simple",  method = "ECF"),
+  list(fn = simpleFitMLE,  model = "Simple",  method = "MLE"),
+  list(fn = complexFit,    model = "Complex", method = "ECF"),
+  list(fn = complexFitMLE, model = "Complex", method = "MLE")
+)
+
+# ── Preparar fechas ───────────────────────────────────────────────────────────
+dates        <- as.Date(rownames(pluvio))
+seasons      <- get_season(dates)
+season_order <- c("Winter", "Spring", "Summer", "Autumn")
+
+# ── Bucle principal ───────────────────────────────────────────────────────────
+results <- list()
+
+for (station_id in colnames(pluvio)) {
+
+  idx          <- which(as.character(metadata$ID) == station_id)
+  station_name <- if (length(idx) > 0) trimws(metadata$Name[idx]) else station_id
+
+  for (season in season_order) {
+
+    season_data <- pluvio[seasons == season, station_id]
+    if (sum(!is.na(season_data) & season_data > 0) < 10) next
+
+    for (cfg in fit_configs) {
+
+      mod <- tryCatch(
+        cfg$fn(season_data, na.rm = TRUE, use.decluster = TRUE),
+        error = function(e) {
+          message("[SKIP] ", cfg$model, " ", cfg$method,
+                  " | ", station_name, " | ", season, ": ", conditionMessage(e))
+          NULL
+        }
+      )
+      if (is.null(mod)) next
+
+      p <- mod@magnitude_params
+
+      # Parámetros según modelo simple vs complejo
+      if (cfg$model == "Simple") {
+        row <- data.frame(
+          Station     = station_name,
+          Season      = season,
+          Model       = cfg$model,
+          Method      = cfg$method,
+          rain_prob   = round(mod@rain_prob, 4),
+          shape       = round(p["shape"], 4),
+          scale       = round(p["scale"], 4),
+          w           = NA_real_,
+          alpha1      = NA_real_,
+          beta1       = NA_real_,
+          alpha2      = NA_real_,
+          beta2       = NA_real_,
+          log_lik     = round(mod@fitted_error, 4),
+          convergence = mod@convergence,
+          RL_100yr    = get_return_level(mod, rp = 100),
+          stringsAsFactors = FALSE, row.names = NULL
+        )
+      } else {
+        row <- data.frame(
+          Station     = station_name,
+          Season      = season,
+          Model       = cfg$model,
+          Method      = cfg$method,
+          rain_prob   = round(mod@rain_prob, 4),
+          shape       = NA_real_,
+          scale       = NA_real_,
+          w           = round(p["w"],      4),
+          alpha1      = round(p["alpha1"], 4),
+          beta1       = round(p["beta1"],  4),
+          alpha2      = round(p["alpha2"], 4),
+          beta2       = round(p["beta2"],  4),
+          log_lik     = round(mod@fitted_error, 4),
+          convergence = mod@convergence,
+          RL_100yr    = get_return_level(mod, rp = 100),
+          stringsAsFactors = FALSE, row.names = NULL
+        )
+      }
+
+      results[[length(results) + 1]] <- row
+    }
+  }
+}
+
+# ── Ensamblar tabla ───────────────────────────────────────────────────────────
+fit_table <- do.call(rbind, results)
+fit_table$Season <- factor(fit_table$Season, levels = season_order)
+fit_table$Model  <- factor(fit_table$Model,  levels = c("Simple", "Complex"))
+fit_table$Method <- factor(fit_table$Method, levels = c("ECF", "MLE"))
+fit_table <- fit_table[order(fit_table$Station, fit_table$Season,
+                              fit_table$Model,   fit_table$Method), ]
+rownames(fit_table) <- NULL
+
+write.csv(fit_table, "./fit_table.csv", row.names = FALSE)
+
+# ── Tabla interactiva ─────────────────────────────────────────────────────────
+DT::datatable(
+  fit_table,
+  filter   = "top",
+  rownames = FALSE,
+  class    = "stripe hover compact",
+  extensions = "Buttons",
+  options  = list(
+    pageLength = 20,
+    scrollX    = TRUE,
+    dom        = "Bfrtip",
+    buttons    = list("csv", "excel"),
+    columnDefs = list(
+      list(className = "dt-center",
+           targets   = c(1, 2, 3, 13))   # Season, Model, Method, convergence
+    )
+  )
+) |>
+  DT::formatRound(
+    columns = c("rain_prob","shape","scale","w","alpha1",
+                "beta1","alpha2","beta2","log_lik","RL_100yr"),
+    digits  = 4
+  ) |>
+  DT::formatStyle(
+    "convergence",
+    backgroundColor = DT::styleEqual(c(TRUE, FALSE), c("#d4edda", "#f8d7da"))
+  ) |>
+  DT::formatStyle(
+    "Model",
+    backgroundColor = DT::styleEqual(c("Simple","Complex"), c("#e8f4f8","#fff3e0"))
+  )
+```
+

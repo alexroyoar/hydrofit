@@ -1,0 +1,49 @@
+Package: hydrofit
+Type: Package
+Title: A set of statistical tools to fit probabilistic models to daily precipitation series
+Version: 0.1.0
+Date: 2026-04-21
+Authors@R: c(
+    person(
+      "Alejandro", "Royo-Aranda",
+      email = "a.royo@csic.es",
+      role = c("aut", "cre"),
+      comment = c(ORCID = "0009-0004-1904-1176")
+    ),
+    person(
+      "Jesús", "Asín-Lafuente", 
+      email = "jasin@unizar.es",
+      role = "aut",
+      comment = c(ORCID = "0000-0002-0174-789X")
+    ),
+    person(
+      "Santiago", "Beguería", 
+      email = "santiago.begueria@csic.es",
+      role = "aut",
+      comment = c(ORCID = "0000-0002-3974-2947")
+    )
+  )
+Description: Provides functions to fit probabilistic mixture models to 
+    precipitation series using the Empirical Characteristic Function (ECF) and 
+    Maximum Likelihood Estimation (MLE). The package also enables the estimation 
+    of transition probabilities and the modeling of dry and wet spells for 
+    individual or joint series using First-Order Markov Chains. Furthermore, it 
+    facilitates the estimation of return levels and return periods. 
+URL: https://lcsc.csic.es
+License: file LICENSE
+Encoding: UTF-8
+LazyData: true
+Suggests: 
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+Config/roxygen2/version: 8.0.0
+Imports:
+    graphics,
+    grDevices,
+    methods,
+    numDeriv,
+    stats
+RoxygenNote: 7.3.3
